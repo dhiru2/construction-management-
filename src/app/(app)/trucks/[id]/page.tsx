@@ -75,7 +75,7 @@ export default async function TruckJourneyPage({
               Live Fleet Status
             </span>
             <p className="text-xl font-black text-foreground">
-              {isLoaded ? "In-Transit & Delivering" : "Trip Completed & Vehicle Emptied"}
+              {isLoaded ? "Local Delivery in Progress" : "Trip Completed & Vehicle Emptied"}
             </p>
           </div>
           <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary shadow-2xs">
@@ -245,7 +245,7 @@ export default async function TruckJourneyPage({
                   <span className="size-2 rounded-full bg-white animate-pulse" />
                 </span>
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-sm font-bold text-foreground">Delivering in Territory</span>
+                  <span className="text-sm font-bold text-foreground">Local Delivery in Progress</span>
                   <span className="text-[11px] font-bold text-primary tabular-nums">
                     {bagsText(vehicle.bags)} left
                   </span>
