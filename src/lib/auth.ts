@@ -25,6 +25,14 @@ export const auth = betterAuth({
 
   database: drizzleAdapter(db, { provider: "pg", schema }),
 
+  // Cache signed session in cookie for 5 min so page loads don't block on a DB session lookup every click.
+  session: {
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60,
+    },
+  },
+
   // Extra columns on the user table (kept here so `pnpm auth:generate` keeps them).
   // input: false = users cannot change them themselves; the admin sets them in /users.
   user: {

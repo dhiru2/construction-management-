@@ -13,7 +13,6 @@ import { EmptyState } from "@/components/app/empty-state";
 import { UiText } from "@/components/app/lang-provider";
 import {
   getAccountsHome,
-  getAdminHome,
   getLogisticsHome,
   getMyCash,
   getRetailerHome,
@@ -43,13 +42,12 @@ export async function SimpleAdminHome() {
   const now = new Date();
   const w = homeWindows(now);
 
-  const [today, month, risk, cashStaff, suppliersList, adminHome, accountsHome, logisticsHome] = await Promise.all([
+  const [today, month, risk, cashStaff, suppliersList, accountsHome, logisticsHome] = await Promise.all([
     getOwnerToday(w).catch(() => null),
     getOwnerMonth(w).catch(() => null),
     getOwnerRisk(w, now).catch(() => null),
     getCashWithStaff(now).catch(() => []),
     getSuppliers().catch(() => []),
-    getAdminHome().catch(() => null),
     getAccountsHome().catch(() => null),
     getLogisticsHome(now).catch(() => null),
   ]);
@@ -65,7 +63,7 @@ export async function SimpleAdminHome() {
   const totalStaffCash = cashStaff.reduce((acc, p) => acc + p.heldPaise, 0);
 
   const pendingApprovals = accountsHome?.pendingOrders ?? [];
-  const totalApprovalsCount = adminHome?.approvals ?? pendingApprovals.length;
+  const totalApprovalsCount = accountsHome?.approvals ?? pendingApprovals.length;
 
   return (
     <div className="flex flex-col gap-4 pt-1">
