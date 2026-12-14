@@ -225,7 +225,7 @@ export function TransferForm({
   return (
     <div className="flex flex-col gap-4 font-sans">
       {/* Direction Switcher */}
-      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-muted/60 p-1">
+      <div className="grid grid-cols-2 gap-1.5 rounded-full bg-slate-200/70 p-1">
         <button
           type="button"
           onClick={() => switchMode("unload")}

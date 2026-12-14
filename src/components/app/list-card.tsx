@@ -53,10 +53,10 @@ export function ListCard({
   const classes = cn(
     "group/card animate-in-up relative flex flex-col gap-3 overflow-hidden rounded-2xl p-4",
     featured
-      ? "bg-brand-gradient text-white shadow-brand [--muted-foreground:oklch(1_0_0/0.8)]"
-      : "bg-card shadow-card ring-1 ring-foreground/6",
+      ? "bg-[#164BB8] text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)] [--muted-foreground:rgba(255,255,255,0.82)]"
+      : "bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]",
     (href || onClick) &&
-      "transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-ring",
+      "transition-[transform,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(15,23,42,0.08)] active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-ring",
     className,
   );
   const style = stagger(index);

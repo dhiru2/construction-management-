@@ -98,47 +98,46 @@ export function OrderCard({
   );
 
   return (
-    <div className="group block rounded-3xl border border-border/70 bg-card p-4 shadow-xs transition-all duration-150 hover:bg-muted/40 hover:border-primary/30">
+    <div className="group block rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-all duration-150 hover:shadow-[0_4px_12px_rgba(15,23,42,0.08)]">
       <Link href={href} className="block">
-        <div className="flex items-start justify-between">
-          <div>
-            <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-              #ORD-{orderNum}
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              #ORD-{orderNum} · {formatDate(o.createdAt)}
             </span>
-            <h3 className="mt-0.5 text-base font-black text-foreground group-hover:text-primary transition-colors">
+            <h3 className="mt-0.5 truncate text-base font-extrabold text-[#0F172A] transition-colors group-hover:text-[#164BB8]">
               {o.retailer}
             </h3>
-            <span className="text-xs text-muted-foreground">{formatDate(o.createdAt)}</span>
           </div>
           {isOrderStatus(o.status) && <StatusChip status={o.status} />}
         </div>
 
-        <div className="mt-3 flex items-center justify-between rounded-2xl bg-muted/30 p-3 text-xs border border-border/50">
+        <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F7F8FA] p-3 text-xs">
           <div>
-            <span className="text-sm font-black text-foreground">{bagsText(o.bags)}</span>
-            <span className="block text-[11px] text-muted-foreground font-medium">{o.product}</span>
+            <span className="text-sm font-extrabold text-[#0F172A] tabular">{bagsText(o.bags)}</span>
+            <span className="block text-[11px] font-medium text-slate-500">{o.product}</span>
           </div>
           <div className="text-right">
             {showPrice && value !== null && (
-              <span className="text-sm font-black text-foreground">{formatINR(value, { hidePaise: true })}</span>
+              <span className="text-sm font-extrabold text-[#0F172A] tabular">{formatINR(value, { hidePaise: true })}</span>
             )}
             {showPrice && o.ratePaise !== null && (
-              <span className="block text-[11px] text-muted-foreground font-medium">
+              <span className="block text-[11px] font-medium text-slate-500 tabular">
                 @ {formatINR(o.ratePaise)}/bag
               </span>
             )}
           </div>
         </div>
 
-        {note && <div className="mt-2 text-xs text-rose-600 dark:text-rose-400 font-semibold">{note}</div>}
+        {note && <div className="mt-2 text-xs font-semibold text-[#DC2626]">{note}</div>}
       </Link>
 
       {showPrice && (canDispatch || canApprove || needsRate) && (
-        <div className="mt-3 flex items-center justify-end gap-2 border-t border-border/40 pt-2.5">
+        <div className="mt-3 flex items-center justify-end gap-2 pt-1">
           {canDispatch && (
             <Link
               href={`/dispatch?orderId=${o.id}`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition-opacity"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#164BB8] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-transform active:scale-95"
             >
               🚚 Dispatch ({bagsText(remaining)} left)
             </Link>
@@ -146,15 +145,15 @@ export function OrderCard({
           {canApprove && (
             <Link
               href={href}
-              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+              className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] px-3.5 py-1.5 text-xs font-bold text-[#065F46] transition-transform active:scale-95"
             >
-              ✓ Approve Order
+              ✓ Approve
             </Link>
           )}
           {needsRate && (
             <Link
               href={href}
-              className="inline-flex items-center gap-1 rounded-xl bg-amber-500/15 border border-amber-500/30 px-3 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-500/25 transition-colors"
+              className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3.5 py-1.5 text-xs font-bold text-amber-800 transition-transform active:scale-95"
             >
               {canAlsoApprove ? "⚡ Set Rate & Approve" : "⚡ Set Rate"}
             </Link>

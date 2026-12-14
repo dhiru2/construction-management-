@@ -53,14 +53,16 @@
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-good-foreground: var(--good-foreground);
+  --color-mint: var(--mint);
+  --color-mint-foreground: var(--mint-foreground);
   --color-brand: var(--brand);
   --color-brand-2: var(--brand-2);
   /* Mineral olive for approvals tiles, apart from emerald (cash) and amber. */
   --color-moss-100: oklch(0.94 0.05 120);
   --color-moss-600: oklch(0.52 0.11 125);
-  --shadow-card: 0 1px 2px oklch(0.3 0.03 60 / 0.05), 0 6px 20px -8px oklch(0.3 0.03 60 / 0.12);
-  --shadow-card-hover: 0 2px 4px oklch(0.3 0.03 60 / 0.06), 0 14px 32px -12px oklch(0.45 0.12 50 / 0.28);
-  --shadow-brand: 0 8px 20px -8px oklch(0.52 0.22 260 / 0.45);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-card-hover: 0 4px 14px rgba(15, 23, 42, 0.08);
+  --shadow-brand: 0 8px 20px -8px rgba(22, 75, 184, 0.45);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -71,34 +73,36 @@
 }
 
 :root {
-  /* Warm, light neutrals with one brand colour (burnt orange). Light only (see docs/DESIGN.md). */
-  --background: oklch(0.978 0.007 75);
-  --foreground: oklch(0.21 0.02 50);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.02 50);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.02 50);
-  --primary: oklch(0.52 0.22 260);
-  --primary-foreground: oklch(0.99 0.005 75);
-  --secondary: oklch(0.95 0.012 70);
-  --secondary-foreground: oklch(0.25 0.02 50);
-  --muted: oklch(0.95 0.01 70);
-  --muted-foreground: oklch(0.52 0.02 60);
-  --accent: oklch(0.95 0.03 60);
-  --accent-foreground: oklch(0.3 0.08 45);
-  --destructive: oklch(0.56 0.21 25);
-  --border: oklch(0.91 0.01 70);
-  --input: oklch(0.88 0.012 70);
-  --ring: oklch(0.58 0.2 255);
+  /* Calm Yojo-style off-white canvas with Royal Blue (#164BB8) primary & Mint (#D1FAE5) accents. */
+  --background: #F7F8FA;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+  --primary: #164BB8;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F1F5F9;
+  --secondary-foreground: #1E293B;
+  --muted: #F1F5F9;
+  --muted-foreground: #64748B;
+  --accent: #EEF2FF;
+  --accent-foreground: #164BB8;
+  --destructive: #DC2626;
+  --border: rgba(15, 23, 42, 0.07);
+  --input: rgba(15, 23, 42, 0.12);
+  --ring: #164BB8;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.875rem;
-  /* Brand gradient: primary orange into warm amber. */
-  --brand: oklch(0.52 0.22 260);
-  --brand-2: oklch(0.62 0.18 240);
+  /* Brand gradient: Royal Blue (#164BB8) into deep indigo-blue. */
+  --brand: #164BB8;
+  --brand-2: #1E5CE0;
+  --mint: #D1FAE5;
+  --mint-foreground: #065F46;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -117,15 +121,15 @@
   --status-cancelled: oklch(0.52 0.01 85);
 
   /* Money risk tones (red / amber / green). Only for money risk, never decoration. */
-  --risk: oklch(0.55 0.2 27);
-  --risk-soft: oklch(0.965 0.025 25);
-  --risk-foreground: oklch(0.47 0.17 27);
-  --caution: oklch(0.7 0.14 80);
-  --caution-soft: oklch(0.965 0.045 85);
-  --caution-foreground: oklch(0.47 0.1 70);
-  --good: oklch(0.58 0.14 155);
-  --good-soft: oklch(0.96 0.035 155);
-  --good-foreground: oklch(0.45 0.1 155);
+  --risk: #DC2626;
+  --risk-soft: #FEE2E2;
+  --risk-foreground: #B91C1C;
+  --caution: #D97706;
+  --caution-soft: #FEF3C7;
+  --caution-foreground: #92400E;
+  --good: #047857;
+  --good-soft: #D1FAE5;
+  --good-foreground: #065F46;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -169,13 +173,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
-    /* A soft warm glow at the top of every screen. */
-    background-image:
-      radial-gradient(120% 60% at 100% -10%, oklch(0.92 0.05 255 / 0.45), transparent 60%),
-      radial-gradient(90% 50% at -10% -5%, oklch(0.94 0.04 235 / 0.4), transparent 55%);
-    background-repeat: no-repeat;
-    background-attachment: fixed;
+    @apply bg-background text-foreground antialiased;
   }
   html {
     @apply font-sans;

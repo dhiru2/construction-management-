@@ -1,7 +1,6 @@
-import { ChevronLeft } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { BackButton } from "./back-button";
 
 /**
  * The title row at the top of every screen (not Home). Always 48px tall, so screens with and without
@@ -25,20 +24,12 @@ export function PageHeader({
 }) {
   return (
     <header className="flex flex-col">
-      <div className="flex min-h-12 items-center gap-2">
-        {back && (
-          <Link
-            href={back}
-            aria-label="Back"
-            className="-mx-3 inline-flex size-12 shrink-0 items-center justify-center rounded-full text-foreground transition-[transform,background-color] duration-150 ease-out hover:bg-muted active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ChevronLeft aria-hidden className="size-6" />
-          </Link>
-        )}
-        <h1 className="min-w-0 flex-1 text-xl leading-tight font-bold [overflow-wrap:anywhere]">{title}</h1>
-        {action && <div className="flex shrink-0 items-center gap-3">{action}</div>}
+      <div className="flex min-h-12 items-center gap-2.5">
+        {back && <BackButton fallback={back} />}
+        <h1 className="min-w-0 flex-1 text-xl leading-tight font-extrabold tracking-tight text-[#0F172A] [overflow-wrap:anywhere]">{title}</h1>
+        {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
       </div>
-      {children && <div className={cn("text-sm text-muted-foreground", back && "pl-8")}>{children}</div>}
+      {children && <div className={cn("mt-1 text-xs font-medium text-slate-500", back && "pl-11")}>{children}</div>}
     </header>
   );
 }

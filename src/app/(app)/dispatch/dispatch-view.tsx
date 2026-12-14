@@ -5,7 +5,6 @@ import { useState } from "react";
 import { EmptyState } from "@/components/app/empty-state";
 import { FormHint } from "@/components/app/form-hint";
 import { ListCard } from "@/components/app/list-card";
-import { SelectField } from "@/components/app/select-field";
 import { Sheet } from "@/components/app/sheet";
 import { StatusChip } from "@/components/app/status-chip";
 import { TextLink } from "@/components/app/text-link";
@@ -218,11 +217,15 @@ export function DispatchView({
   }
 
   // All places: all active godowns (always visible), plus loaded trucks with stock
-  const options = open ? getProductPlaces(open.productId) : [];
+  // If initiated from a specific truck (?truck=...), only show that truck among loaded trucks
+  const allOptions = open ? getProductPlaces(open.productId) : [];
+  const options = filterTruck
+    ? allOptions.filter((p) => !p.truck || cleanTruckLabel(p.truck) === cleanTruckLabel(filterTruck))
+    : allOptions;
   const chosenPlace = options.some((p) => p.key === fromPlace) ? fromPlace : (options[0]?.key ?? "");
   const chosenPlaceObj = options.find((p) => p.key === chosenPlace);
   const takingFromGodown = Boolean(chosenPlaceObj && !chosenPlaceObj.truck);
-  const shownChips = open
+  const rawShownChips = open
     ? visibleDispatchChips({
         allChips: truckChips,
         productStockPlaces: options,
@@ -230,6 +233,9 @@ export function DispatchView({
         takingFromGodown,
       })
     : [];
+  const shownChips = filterTruck
+    ? rawShownChips.filter((c) => cleanTruckLabel(c.truck) === cleanTruckLabel(filterTruck))
+    : rawShownChips;
   const requestedBags = Number(bags || 0);
   const exceedsStock = chosenPlaceObj ? requestedBags > chosenPlaceObj.bagsHere : false;
 
@@ -288,19 +294,20 @@ export function DispatchView({
         <ul className="flex flex-col gap-3">
           {orders.map((o, i) => {
             const left = remainingBags(o.bags, o.sent);
+            const hasPhone = Boolean(o.receiverPhone || o.retailerPhone);
             return (
               <li
                 key={o.id}
                 className={cn(
-                  o.receiverPhone &&
-                    "animate-in-up overflow-hidden rounded-2xl bg-card shadow-card ring-1 ring-foreground/6",
+                  hasPhone &&
+                    "animate-in-up overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]",
                 )}
-                style={o.receiverPhone ? stagger(i) : undefined}
+                style={hasPhone ? stagger(i) : undefined}
               >
                 <ListCard
                   index={i}
                   className={cn(
-                    o.receiverPhone &&
+                    hasPhone &&
                       "animate-none rounded-none shadow-none ring-0 hover:translate-y-0 hover:shadow-none",
                   )}
                   {...(places.length === 0 || left === 0 ? { href: `/orders/${o.id}` } : { onClick: () => openSheet(o) })}
@@ -344,21 +351,21 @@ export function DispatchView({
                 {o.receiverPhone ? (
                   <a
                     href={`tel:${o.receiverPhone}`}
-                    className="flex min-h-12 items-center gap-1 border-t border-border px-4 text-sm text-muted-foreground"
+                    className="flex min-h-11 items-center justify-between gap-2 border-t border-slate-100 px-4 text-xs font-semibold text-slate-600"
                   >
-                    {o.receiverName ? `${o.receiverName} · ` : "Receiver · "}
-                    <span className="tabular font-semibold text-foreground underline underline-offset-2">
-                      {o.receiverPhone}
+                    <span>{o.receiverName ? `${o.receiverName}` : "Receiver Contact"}</span>
+                    <span className="rounded-full bg-[#D1FAE5] px-2.5 py-1 font-bold text-[#065F46] tabular">
+                      📞 {o.receiverPhone}
                     </span>
                   </a>
                 ) : o.retailerPhone ? (
                   <a
                     href={`tel:${o.retailerPhone}`}
-                    className="flex min-h-12 items-center gap-1 border-t border-border px-4 text-sm text-muted-foreground"
+                    className="flex min-h-11 items-center justify-between gap-2 border-t border-slate-100 px-4 text-xs font-semibold text-slate-600"
                   >
-                    {"Shop Contact · "}
-                    <span className="tabular font-semibold text-foreground underline underline-offset-2">
-                      {o.retailerPhone}
+                    <span>Shop Contact</span>
+                    <span className="rounded-full bg-[#D1FAE5] px-2.5 py-1 font-bold text-[#065F46] tabular">
+                      📞 {o.retailerPhone}
                     </span>
                   </a>
                 ) : null}
@@ -400,29 +407,92 @@ export function DispatchView({
                 </div>
               )}
             </div>
-            <label className="flex flex-col gap-1 text-sm font-semibold">
-              Bags
-              <Input
-                inputMode="numeric"
-                value={bags}
-                onChange={(e) => setBags(e.target.value.replace(/\D/g, ""))}
-              />
-            </label>
-            <SelectField
-              label="Take from"
-              value={chosenPlace}
-              onChange={(key) => pickPlace(key)}
-              options={options.map((p) => {
-                const src = p.truck ? (placeSources[`${p.key}:${open.productId}`] ?? placeSources[p.key]) : null;
-                const prefix = p.truck ? "🚚 Truck" : "🏢 Godown";
-                return {
-                  value: p.key,
-                  label: src
-                    ? `${prefix}: ${p.name} · ${src} (${p.bagsHere} bags in stock)`
-                    : `${prefix}: ${p.name} (${p.bagsHere} bags in stock)`,
-                };
-              })}
-            />
+            <div className="flex flex-col gap-1.5">
+              <label className="flex flex-col gap-1 text-sm font-semibold">
+                Bags
+                <Input
+                  inputMode="numeric"
+                  value={bags}
+                  onChange={(e) => setBags(e.target.value.replace(/\D/g, ""))}
+                />
+              </label>
+              {(() => {
+                const left = remainingBags(open.bags, open.sent);
+                const maxHere = chosenPlaceObj && chosenPlaceObj.bagsHere > 0 ? Math.min(left, chosenPlaceObj.bagsHere) : left;
+                const half = Math.floor(maxHere / 2);
+                return maxHere > 1 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setBags(String(maxHere))}
+                      className={cn(
+                        "rounded-full px-3 py-1 text-xs font-bold tabular transition-colors",
+                        Number(bags) === maxHere ? "bg-[#164BB8] text-white" : "bg-[#D1FAE5] text-[#065F46]",
+                      )}
+                    >
+                      Full ({maxHere})
+                    </button>
+                    {half >= 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setBags(String(half))}
+                        className={cn(
+                          "rounded-full px-3 py-1 text-xs font-bold tabular transition-colors",
+                          Number(bags) === half ? "bg-[#164BB8] text-white" : "bg-slate-100 text-slate-700",
+                        )}
+                      >
+                        Half ({half})
+                      </button>
+                    )}
+                  </div>
+                ) : null;
+              })()}
+            </div>
+
+            {/* Visual Godown / Loaded Truck Source Cards */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-semibold">Take from (Godown or Loaded Truck)</span>
+              <div className="grid grid-cols-1 gap-2">
+                {options.map((p) => {
+                  const selected = p.key === chosenPlace;
+                  const src = p.truck ? (placeSources[`${p.key}:${open.productId}`] ?? placeSources[p.key]) : null;
+                  return (
+                    <button
+                      key={p.key}
+                      type="button"
+                      onClick={() => pickPlace(p.key)}
+                      className={cn(
+                        "flex items-center justify-between gap-2 rounded-2xl p-3 text-left shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-all active:scale-[0.99]",
+                        selected ? "bg-[#164BB8] text-white" : "bg-white text-[#0F172A]",
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold">
+                          {p.truck ? `🚚 ${p.name}` : `🏢 ${p.name}`}
+                        </p>
+                        {src && (
+                          <p className={cn("truncate text-[11px]", selected ? "text-blue-100" : "text-slate-500")}>
+                            {src}
+                          </p>
+                        )}
+                      </div>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold tabular",
+                          selected
+                            ? "bg-white/20 text-white"
+                            : p.bagsHere > 0
+                              ? "bg-[#D1FAE5] text-[#065F46]"
+                              : "bg-slate-100 text-slate-500",
+                        )}
+                      >
+                        {p.bagsHere} bags
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             {options.length === 0 && (
               <p className="text-sm text-destructive">No godown or truck has stock of this product.</p>
             )}

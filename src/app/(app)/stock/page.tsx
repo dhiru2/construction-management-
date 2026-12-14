@@ -123,17 +123,17 @@ export default async function StockPage() {
     <div className="flex flex-col gap-3.5">
       <PageHeader title="Stock" back={backFromMore(session.user.role, "/stock")} />
 
-      {/* Style C: Ultra Compact 1-Row Hero Bar */}
-      <div className="flex items-center justify-between gap-3 rounded-2xl bg-card p-3 shadow-card ring-1 ring-foreground/6">
+      {/* Style C: Ultra Compact 1-Row Yojo Royal Blue Hero Bar */}
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#164BB8] p-3.5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground leading-tight">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-blue-100 leading-tight">
             Total Available Bags
           </p>
           <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className="text-xl sm:text-2xl font-black text-foreground tabular-nums">
+            <span className="text-xl sm:text-2xl font-black text-white tabular-nums">
               {formatCount(totalBags)}
             </span>
-            <span className="text-xs font-bold text-muted-foreground">
+            <span className="text-xs font-semibold text-blue-100">
               ({formatTonnes(totalKg)})
             </span>
           </div>
@@ -142,7 +142,7 @@ export default async function StockPage() {
         <div className="flex items-center gap-1.5 shrink-0 text-xs font-bold">
           <Link
             href="/godowns"
-            className="flex items-center gap-1.5 rounded-xl bg-muted/60 px-2.5 py-1.5 text-foreground transition-all hover:bg-muted active:scale-95"
+            className="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1.5 text-white transition-all hover:bg-white/25 active:scale-95"
             title="Godown stock"
           >
             <span>🏢</span>
@@ -150,12 +150,12 @@ export default async function StockPage() {
           </Link>
           <Link
             href="/trucks"
-            className="flex items-center gap-1.5 rounded-xl bg-blue-500/10 px-2.5 py-1.5 text-blue-600 dark:text-blue-400 transition-all hover:bg-blue-500/15 active:scale-95"
+            className="flex items-center gap-1.5 rounded-full bg-[#D1FAE5] px-2.5 py-1.5 text-[#065F46] transition-all active:scale-95"
             title="Trucks on road"
           >
             <span>🚚</span>
             <span className="tabular-nums">{formatCount(truckBags)}</span>
-            <span className="text-[10px] text-muted-foreground font-semibold hidden xs:inline">
+            <span className="text-[10px] font-bold hidden xs:inline">
               ({loaded})
             </span>
           </Link>
@@ -178,7 +178,7 @@ export default async function StockPage() {
             <Link
               key={t.href}
               href={t.href}
-              className="group flex flex-col items-center gap-1.5 rounded-2xl bg-card p-2 shadow-card ring-1 ring-foreground/6 transition-all hover:ring-primary/40 hover:-translate-y-0.5 active:scale-95"
+              className="group flex flex-col items-center gap-1.5 rounded-2xl bg-white p-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform active:scale-95"
             >
               <span
                 className={cn(

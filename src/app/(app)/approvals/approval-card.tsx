@@ -63,12 +63,17 @@ export function ApprovalCard({
 
   return (
     <div
-      className="animate-in-up flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-card ring-1 ring-foreground/6"
+      className="animate-in-up flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
       style={stagger(index)}
     >
       <div className="-my-2 flex min-h-12 items-center justify-between gap-2">
-        <Link href={`/orders/${order.id}`} className="flex min-h-12 min-w-0 items-center text-base font-semibold">
-          {order.retailer}
+        <Link href={`/orders/${order.id}`} className="flex min-h-12 min-w-0 items-center gap-2 text-base font-extrabold text-[#0F172A]">
+          <span
+            className={`size-2.5 shrink-0 rounded-full ${
+              red ? "bg-[#DC2626]" : pill ? "bg-amber-500" : "bg-[#047857]"
+            }`}
+          />
+          <span className="truncate">{order.retailer}</span>
         </Link>
         {pill && <CreditPill>{pill}</CreditPill>}
       </div>
@@ -156,28 +161,31 @@ export function ApprovalCard({
         </div>
       ) : (
         <>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="outline"
+          {error && <p className="text-sm font-medium text-[#DC2626]">{error}</p>}
+          <div className="grid grid-cols-2 gap-1.5 rounded-full bg-slate-100 p-1">
+            <button
+              type="button"
               onClick={() => {
                 clearError();
                 setRejecting(true);
               }}
               disabled={pending}
+              className="h-10 rounded-full text-xs font-bold text-[#DC2626] transition-colors hover:bg-red-50 disabled:opacity-50"
             >
               Reject
-            </Button>
-            <Button
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 if (!red) return decide("approved");
                 clearError();
                 setOverriding(true);
               }}
               disabled={pending}
+              className="h-10 rounded-full bg-[#D1FAE5] text-xs font-bold text-[#065F46] transition-transform active:scale-95 disabled:opacity-50"
             >
               {red ? "Approve anyway" : "Approve"}
-            </Button>
+            </button>
           </div>
         </>
       )}

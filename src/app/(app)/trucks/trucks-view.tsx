@@ -63,20 +63,6 @@ export function TrucksView({ rows }: { rows: TruckRow[]; initialTab?: string }) 
     <div className="flex flex-col gap-4">
       <PageHeader title="Trucks" back="/more" />
 
-      {/* Live Fleet Radar Banner */}
-      <div className="flex items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-emerald-600/10 p-3.5 ring-1 ring-primary/20">
-        <div className="flex items-center gap-2">
-          <span className="relative flex size-2.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
-          </span>
-          <span className="text-xs font-black tracking-wide uppercase text-foreground">Live Fleet Radar</span>
-        </div>
-        <span className="text-xs font-semibold text-muted-foreground">
-          {visibleRows.length} active {visibleRows.length === 1 ? "truck" : "trucks"} on road
-        </span>
-      </div>
-
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Loaded trucks" value={formatCount(visibleRows.length)} className={counterClass} />
         <Stat label="Bags on trucks" value={formatCount(totalBagsOnTrucks)} className={counterClass} />
@@ -323,19 +309,19 @@ function TruckCard({
             setLocalExpanded(true);
           }
         }}
-        className="group flex items-center justify-between gap-3 rounded-2xl bg-card p-3 shadow-card ring-1 ring-foreground/6 transition-all hover:ring-primary/40 cursor-pointer"
+        className="group flex items-center justify-between gap-3 rounded-2xl bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-shadow hover:shadow-[0_4px_12px_rgba(15,23,42,0.08)] cursor-pointer"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#164BB8]">
             <Truck className="size-4" />
           </span>
-          <span className="text-base font-extrabold text-foreground tracking-wide group-hover:text-primary transition-colors truncate">
+          <span className="text-[15px] font-extrabold text-[#0F172A] tracking-wide group-hover:text-[#164BB8] transition-colors truncate">
             {r.number}
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="font-black text-sm text-foreground tabular-nums">
-            {formatCount(r.bags)} <span className="text-xs font-semibold text-muted-foreground">bags</span>
+          <span className="rounded-full bg-[#D1FAE5] px-2.5 py-0.5 font-extrabold text-xs text-[#065F46] tabular-nums">
+            {formatCount(r.bags)} bags
           </span>
           <button
             type="button"

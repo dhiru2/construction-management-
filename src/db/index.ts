@@ -58,11 +58,16 @@ import * as schema from "./schema";
 // Re-use one connection pool across hot reloads in development.
 const globalForDb = globalThis as unknown as { pgClient?: postgres.Sql };
 
+const isPooledNeon = env.DATABASE_URL.includes("-pooler.");
+
 const client =
   globalForDb.pgClient ??
   postgres(env.DATABASE_URL, {
-    max: 5, // keep the pool small: a small VPS Postgres has limited connections
+    max: 15, // allow parallel dashboard/page queries without queueing
+    idle_timeout: 20,
     connect_timeout: 10,
+    // PgBouncer transaction poolers (like Neon `-pooler`) work much faster without prepared statement round-trips
+    prepare: !isPooledNeon,
   });
 
 if (env.NODE_ENV !== "production") globalForDb.pgClient = client;

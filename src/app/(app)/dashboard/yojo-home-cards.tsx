@@ -1,0 +1,353 @@
+"use client";
+
+import {
+  Building2,
+  Check,
+  ChevronRight,
+  ClipboardList,
+  Grid2x2,
+  IndianRupee,
+  Package,
+  PackagePlus,
+  ShoppingCart,
+  Store,
+  Truck,
+  Users,
+  Warehouse,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { useUiLang } from "@/components/app/lang-provider";
+import { cn } from "@/lib/utils";
+import { decideOrder } from "../orders/actions";
+import { verifyOnline } from "../receipts/actions";
+import { answerHandover } from "../wallet/actions";
+
+const num = (v: number) => new Intl.NumberFormat("en-IN").format(v);
+
+/** Segmented Approval Card for Owner Home: Hold | Approve mint-green pill */
+export function OwnerApprovalRow({
+  id,
+  retailerName,
+  retailerPlace,
+  productName,
+  bags,
+  ratePaise,
+  totalText,
+}: {
+  id: string;
+  retailerName: string;
+  retailerPlace: string;
+  productName: string;
+  bags: number;
+  ratePaise: number | null;
+  totalText: string | null;
+}) {
+  const router = useRouter();
+  const { t } = useUiLang();
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+
+  function handleApprove() {
+    if (ratePaise == null) {
+      router.push(`/orders/${id}`);
+      return;
+    }
+    setErr(null);
+    start(async () => {
+      const res = await decideOrder(id, "approved", null, "", ratePaise, null);
+      if (!res.ok) {
+        if ("needsOverride" in res && res.needsOverride) {
+          router.push("/approvals");
+          return;
+        }
+        setErr(res.error);
+      }
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+      <div className="flex items-start justify-between gap-3">
+        <Link href={`/orders/${id}`} className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-bold text-[#0F172A]">{retailerName}</p>
+          <p className="mt-0.5 truncate text-xs text-slate-500">
+            {retailerPlace} · {productName} · {num(bags)} {t("bags", "bori")}
+          </p>
+          {totalText && <p className="mt-1 text-sm font-extrabold text-[#0F172A] tabular">{totalText}</p>}
+        </Link>
+
+        {/* Segmented Hold | Approve Mint Pill */}
+        <div className="inline-flex shrink-0 items-center rounded-full bg-slate-100 p-1">
+          <Link
+            href="/approvals"
+            className="rounded-full px-3 py-1.5 text-xs font-bold text-slate-600 transition-colors hover:text-slate-900"
+          >
+            {t("Hold", "Roko")}
+          </Link>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={handleApprove}
+            className="rounded-full bg-[#D1FAE5] px-3.5 py-1.5 text-xs font-bold text-[#065F46] transition-transform active:scale-95 disabled:opacity-60"
+          >
+            {pending ? "..." : t("Approve", "Manzoor")}
+          </button>
+        </div>
+      </div>
+      {err && <p className="mt-2 text-xs font-medium text-[#DC2626]">{err}</p>}
+    </div>
+  );
+}
+
+/** Segmented Online/UTR Verify Card for Munim Home: Reject | Verify mint pill */
+export function MunimVerifyRow({
+  id,
+  retailerName,
+  amountText,
+  receivedOn,
+}: {
+  id: string;
+  retailerName: string;
+  amountText: string;
+  receivedOn: string;
+}) {
+  const router = useRouter();
+  const { t } = useUiLang();
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+
+  function handleVerify() {
+    setErr(null);
+    start(async () => {
+      const res = await verifyOnline(id);
+      if (!res.ok) setErr(res.error);
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+      <div className="flex items-center justify-between gap-3">
+        <Link href={`/receipts/${id}`} className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-bold text-[#0F172A]">{retailerName}</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            <span className="font-bold text-[#047857] tabular">{amountText}</span> · {receivedOn}
+          </p>
+        </Link>
+
+        <div className="inline-flex shrink-0 items-center rounded-full bg-slate-100 p-1">
+          <Link
+            href="/receipts/review"
+            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold text-[#DC2626] transition-colors hover:bg-red-50"
+          >
+            <X className="size-3.5" />
+            {t("Reject", "Cancel")}
+          </Link>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={handleVerify}
+            className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] px-3.5 py-1.5 text-xs font-bold text-[#065F46] transition-transform active:scale-95 disabled:opacity-60"
+          >
+            <Check className="size-3.5" />
+            {pending ? "..." : t("Verify", "Pakka Karein")}
+          </button>
+        </div>
+      </div>
+      {err && <p className="mt-2 text-xs font-medium text-[#DC2626]">{err}</p>}
+    </div>
+  );
+}
+
+/** Staff Handover Card for Munim Home: cash age pill + Receive mint pill */
+export function MunimHandoverRow({
+  id,
+  collectorName,
+  amountPaise,
+  amountText,
+  ageLabel,
+}: {
+  id: string;
+  collectorName: string;
+  amountPaise: number;
+  amountText: string;
+  ageLabel?: string | null;
+}) {
+  const router = useRouter();
+  const { t } = useUiLang();
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+
+  function handleReceive() {
+    setErr(null);
+    start(async () => {
+      const res = await answerHandover(id, { action: "confirm", amountPaise });
+      if (!res.ok) setErr(res.error);
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-[15px] font-bold text-[#0F172A]">{collectorName}</p>
+            {ageLabel && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                {ageLabel}
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-sm font-extrabold text-[#047857] tabular">{amountText}</p>
+        </div>
+
+        <button
+          type="button"
+          disabled={pending}
+          onClick={handleReceive}
+          className="shrink-0 rounded-full bg-[#D1FAE5] px-4 py-2 text-xs font-bold text-[#065F46] transition-transform active:scale-95 disabled:opacity-60"
+        >
+          {pending ? "..." : t("Receive", "Jama Karein")}
+        </button>
+      </div>
+      {err && <p className="mt-2 text-xs font-medium text-[#DC2626]">{err}</p>}
+    </div>
+  );
+}
+
+/** Logistics Order Card: Call Shop | Send Truck segmented pill */
+export function LogisticsOrderRow({
+  id,
+  retailerName,
+  retailerPlace,
+  productName,
+  remainingBags,
+}: {
+  id: string;
+  retailerName: string;
+  retailerPlace: string;
+  retailerPhone?: string | null;
+  productName: string;
+  remainingBags: number;
+  deliverTo?: string | null;
+}) {
+  const { t } = useUiLang();
+  return (
+    <Link
+      href={`/dispatch?orderId=${id}`}
+      className="flex items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.99]"
+    >
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-bold text-[#0F172A]">{retailerName}</p>
+        <p className="mt-0.5 truncate text-xs text-slate-500">
+          {retailerPlace} · {productName} ·{" "}
+          <span className="font-bold text-[#164BB8] tabular">
+            {num(remainingBags)} {t("bags", "bori")}
+          </span>
+        </p>
+      </div>
+
+      <span className="shrink-0 rounded-full bg-[#D1FAE5] px-3.5 py-1.5 text-xs font-bold text-[#065F46]">
+        {t("Send →", "Bhejo →")}
+      </span>
+    </Link>
+  );
+}
+
+/** Section header helper with bilingual support */
+export function YojoSectionHeader({
+  en,
+  hi,
+  href,
+  count,
+}: {
+  en: string;
+  hi: string;
+  href?: string;
+  count?: number;
+}) {
+  const { t } = useUiLang();
+  return (
+    <div className="flex items-center justify-between px-0.5">
+      <div className="flex items-center gap-2">
+        <h2 className="text-[15px] font-extrabold tracking-tight text-[#0F172A]">{t(en, hi)}</h2>
+        {typeof count === "number" && count > 0 && (
+          <span className="rounded-full bg-[#D1FAE5] px-2 py-0.5 text-[11px] font-bold text-[#065F46] tabular">
+            {count}
+          </span>
+        )}
+      </div>
+      {href && (
+        <Link href={href} className="inline-flex items-center gap-0.5 text-xs font-bold text-[#164BB8] hover:underline">
+          <span>{t("View all", "Sab dekhein")}</span>
+          <ChevronRight className="size-3.5" />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+const YOJO_ICONS = {
+  cart: ShoppingCart,
+  rupee: IndianRupee,
+  purchase: PackagePlus,
+  more: Grid2x2,
+  orders: ClipboardList,
+  store: Store,
+  warehouse: Warehouse,
+  truck: Truck,
+  package: Package,
+  building: Building2,
+  users: Users,
+};
+
+export type YojoIconName = keyof typeof YOJO_ICONS;
+
+export function YojoTile({
+  href,
+  en,
+  hi,
+  subEn,
+  subHi,
+  icon,
+  tone = "blue",
+}: {
+  href: string;
+  en: string;
+  hi: string;
+  subEn?: string;
+  subHi?: string;
+  icon: YojoIconName;
+  tone?: "blue" | "green" | "amber" | "slate";
+}) {
+  const { t } = useUiLang();
+  const Icon = YOJO_ICONS[icon];
+  const iconTone = {
+    blue: "bg-[#EEF2FF] text-[#164BB8]",
+    green: "bg-[#D1FAE5] text-[#065F46]",
+    amber: "bg-amber-50 text-amber-700",
+    slate: "bg-slate-100 text-slate-700",
+  }[tone];
+
+  return (
+    <Link
+      href={href}
+      className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white p-3.5 text-center shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform duration-150 active:scale-[0.97]"
+    >
+      <div className={cn("flex size-10 items-center justify-center rounded-xl", iconTone)}>
+        <Icon className="size-5" strokeWidth={1.9} />
+      </div>
+      <div className="min-w-0">
+        <p className="truncate text-xs font-bold text-[#0F172A]">{t(en, hi)}</p>
+        {subEn && subHi && (
+          <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">{t(subEn, subHi)}</p>
+        )}
+      </div>
+    </Link>
+  );
+}

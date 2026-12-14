@@ -261,15 +261,30 @@ export function ReceiptForm({
         </ul>
       </Sheet>
       {retailer && duesPaise !== null && (
-        <div className="flex items-baseline justify-between rounded-2xl bg-muted p-3">
-          <span className="text-sm font-medium">Dues</span>
-          <span className="tabular text-lg font-bold">{formatINR(duesPaise)}</span>
+        <div className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Current Dues</span>
+            <p className={`tabular text-xl font-black ${duesPaise > 0 ? "text-[#DC2626]" : "text-[#047857]"}`}>
+              {formatINR(duesPaise)}
+            </p>
+          </div>
+          {duesPaise > 0 && (
+            <button
+              type="button"
+              onClick={() => setDigits(String(Math.round(duesPaise / 100)))}
+              className="rounded-full bg-[#D1FAE5] px-3 py-1.5 text-xs font-bold text-[#065F46] active:scale-95"
+            >
+              Fill Full Dues
+            </button>
+          )}
         </div>
       )}
 
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="receipt-amount" className="text-sm font-semibold">Amount (₹)</Label>
+          <Label htmlFor="receipt-amount" className="text-xs font-bold text-slate-600">
+            Amount (₹)
+          </Label>
           <Input
             id="receipt-amount"
             type="text"
@@ -286,22 +301,28 @@ export function ReceiptForm({
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            className="h-12 text-lg font-semibold"
+            className="h-14 border-0 bg-slate-50 text-2xl font-black text-[#0F172A] tabular"
           />
         </div>
-        <div className="tabular text-right text-sm font-semibold text-muted-foreground">
-          Total: {formatINR(totalPaise, { hidePaise: true })}
+        <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span>{advancePaise > 0 ? `Advance: ${formatINR(advancePaise)}` : "Cash / UPI / Bank"}</span>
+          <span className="tabular font-bold text-[#047857]">Total: {formatINR(totalPaise, { hidePaise: true })}</span>
         </div>
-        {advancePaise > 0 && (
-          <p className="text-center text-sm text-muted-foreground">Advance {formatINR(advancePaise)}</p>
-        )}
       </section>
 
-      <section className="flex flex-col gap-3">
-        <div className="flex gap-2">
+      <section className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+        <Label className="text-xs font-bold text-slate-600">Payment Mode</Label>
+        <div className="grid grid-cols-2 gap-1.5 rounded-full bg-slate-100 p-1">
           {PAYMENT_MODES.map((m) => (
-            <button key={m} type="button" className={chipClass(mode === m)} onClick={() => setMode(m)}>
-              {MODE_LABELS[m]}
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={`rounded-full py-2.5 text-xs font-bold transition-colors ${
+                mode === m ? "bg-[#D1FAE5] text-[#065F46]" : "text-slate-600"
+              }`}
+            >
+              {m === "online" ? "UPI / Bank" : MODE_LABELS[m]}
             </button>
           ))}
         </div>

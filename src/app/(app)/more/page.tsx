@@ -27,7 +27,7 @@ import { moreGroups } from "@/lib/nav-rules";
 import { parseRoles, type Role } from "@/lib/roles";
 import { requireUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { signOut } from "../dashboard/actions";
+import { SignOutButton } from "./sign-out-button";
 
 const looks: Record<string, { icon: LucideIcon; tone: Tone }> = {
   "/receipts": { icon: Receipt, tone: "teal" },
@@ -81,10 +81,10 @@ export default async function MorePage() {
       <PageHeader title="More" />
 
       {/* Account Info */}
-      <div className="rounded-2xl bg-card p-4 shadow-card ring-1 ring-foreground/6">
+      <div className="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-lg select-none">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#164BB8] text-white font-extrabold text-lg select-none">
               {user.name ? user.name.charAt(0).toUpperCase() : "U"}
             </div>
             <div className="flex flex-col min-w-0">
@@ -128,7 +128,7 @@ export default async function MorePage() {
                   <li key={r.href} className="animate-in-up" style={stagger(i++)}>
                     <Link
                       href={r.href}
-                      className="group flex w-full items-center gap-3 rounded-2xl bg-card p-3 pr-4 text-left text-base font-semibold shadow-card ring-1 ring-foreground/6 transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 pr-4 text-left text-[15px] font-bold text-[#0F172A] shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform duration-150 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <IconTile icon={look.icon} tone={look.tone} />
                       <span className="flex-1">{r.label}</span>
@@ -142,11 +142,7 @@ export default async function MorePage() {
               })}
               {g.title === "Account" && (
                 <li className="animate-in-up" style={stagger(i++)}>
-                  <form action={signOut}>
-                    <Button type="submit" variant="outline" className="w-full">
-                      Sign out
-                    </Button>
-                  </form>
+                  <SignOutButton />
                 </li>
               )}
             </ul>

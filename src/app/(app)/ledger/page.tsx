@@ -76,13 +76,16 @@ export default async function LedgerPage({ searchParams }: { searchParams: Searc
     />
   );
   const cashCard = staff && (
-    <div className="flex items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-card ring-1 ring-foreground/6">
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#164BB8] p-4 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
       <div>
-        <div className="text-xs font-medium text-muted-foreground">My cash in hand</div>
-        <div className="tabular text-2xl font-bold">{formatINR(cashInHandPaise)}</div>
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">My cash in hand</div>
+        <div className="tabular mt-0.5 text-2xl font-black">{formatINR(cashInHandPaise)}</div>
       </div>
-      <Link href="/wallet" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-        {cashInHandPaise > 0 ? "Hand over cash" : "Wallet"}
+      <Link
+        href="/wallet"
+        className="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-white px-4 text-xs font-bold text-[#164BB8] shadow-xs transition-transform active:scale-95"
+      >
+        {cashInHandPaise > 0 ? "Hand over cash →" : "Wallet"}
       </Link>
     </div>
   );

@@ -28,6 +28,7 @@ export default async function NewOrderPage({
     address: retailers.address,
     pincode: retailers.pincode,
     salesRepId: retailers.salesRepId,
+    creditStatus: retailers.creditStatus,
   };
   const shops = retailerOnly
     ? await db.select(columns).from(retailers).where(eq(retailers.userId, user.id))

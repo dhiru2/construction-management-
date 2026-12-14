@@ -19,7 +19,7 @@ export function VerifyButton({ receiptId }: { receiptId: string }) {
   return (
     <div className="flex flex-col gap-1">
       <Button
-        className="w-full"
+        className="h-10 w-full rounded-full bg-[#D1FAE5] text-xs font-bold text-[#065F46] shadow-none hover:bg-[#A7F3D0]"
         disabled={pending}
         onClick={() => {
           clearError();
@@ -80,10 +80,14 @@ export function ReasonAction({
   if (!asking) {
     if (primary)
       return (
-        <div className="grid grid-cols-2 items-start gap-2">
-          <Button className="w-full" variant="outline" onClick={() => setAsking(true)}>
+        <div className="grid grid-cols-2 items-center gap-1.5 rounded-full bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className="h-10 w-full rounded-full text-xs font-bold text-[#DC2626] transition-colors hover:bg-red-50"
+          >
             {label}
-          </Button>
+          </button>
           {primary}
         </div>
       );

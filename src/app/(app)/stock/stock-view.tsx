@@ -78,16 +78,16 @@ export function StockView({
   return (
     <div className="flex flex-col gap-3.5">
       {/* Sleek Segmented View Toggle */}
-      <div className="inline-flex w-full rounded-2xl bg-muted/60 p-1 font-bold text-xs">
+      <div className="inline-flex w-full rounded-full bg-slate-200/70 p-1 text-xs font-bold">
         <button
           type="button"
           role="tab"
           aria-selected={view === "product"}
           className={cn(
-            "flex-1 py-1.5 rounded-xl transition-all font-extrabold text-center",
+            "flex-1 rounded-full py-2 text-center font-bold transition-all",
             view === "product"
-              ? "bg-card text-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground",
+              ? "bg-[#164BB8] text-white shadow-xs"
+              : "text-slate-600 hover:text-slate-900",
           )}
           onClick={() => setView("product")}
         >
@@ -98,10 +98,10 @@ export function StockView({
           role="tab"
           aria-selected={view === "place"}
           className={cn(
-            "flex-1 py-1.5 rounded-xl transition-all font-extrabold text-center",
+            "flex-1 rounded-full py-2 text-center font-bold transition-all",
             view === "place"
-              ? "bg-card text-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground",
+              ? "bg-[#164BB8] text-white shadow-xs"
+              : "text-slate-600 hover:text-slate-900",
           )}
           onClick={() => setView("place")}
         >
@@ -167,7 +167,7 @@ export function StockView({
               return (
                 <li
                   key={i.product.id}
-                  className="flex flex-col gap-2.5 rounded-2xl bg-card p-3.5 shadow-card ring-1 ring-foreground/6 transition-all hover:ring-primary/40"
+                  className="flex flex-col gap-2.5 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
                 >
                   {/* Top Row: Name + Tag on left, Quantity + MT on right */}
                   <div className="flex items-center justify-between gap-2">
@@ -211,7 +211,7 @@ export function StockView({
                       return (
                         <div
                           key={p.key}
-                          className="flex items-center justify-between rounded-xl bg-muted/40 px-2.5 py-1.5 ring-1 ring-foreground/5 text-xs"
+                          className="flex items-center justify-between rounded-xl bg-[#F7F8FA] px-3 py-2 text-xs"
                         >
                           <div className="flex items-center gap-1.5 font-semibold text-foreground min-w-0 truncate">
                             <span

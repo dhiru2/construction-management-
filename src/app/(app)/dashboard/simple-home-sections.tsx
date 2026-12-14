@@ -1,27 +1,16 @@
 import {
+  ArrowRight,
   BadgeCheck,
   Building2,
-  ChevronRight,
-  FileSpreadsheet,
-  History,
-  Package,
-  PackagePlus,
-  Receipt,
+  IndianRupee,
   ShoppingCart,
-  Store,
-  TrendingUp,
-  TriangleAlert,
   Truck,
-  Users,
   Wallet,
   Warehouse,
-  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/app/empty-state";
-import { RefreshButton } from "@/components/app/refresh-button";
-import { StatusChip } from "@/components/app/status-chip";
-import { isOrderStatus } from "@/lib/order-rules";
+import { UiText } from "@/components/app/lang-provider";
 import {
   getAccountsHome,
   getAdminHome,
@@ -30,195 +19,166 @@ import {
   getRetailerHome,
   getSalesHome,
 } from "@/lib/home-stats";
-import { NO_LIMIT_FILTER, NO_REP_FILTER } from "@/lib/home-rules";
 import { formatINR, formatINRCompact } from "@/lib/money";
-import { getCashWithStaff, getOwnerMonth, getOwnerRisk, getOwnerToday, getTopOverdue } from "@/lib/owner-home";
-import { cashAgePill, deltaPct, homeWindows, supplierValue } from "@/lib/owner-home-rules";
-import { overridesMonthText } from "@/lib/credit-check-rules";
-import { rangeQuery } from "@/lib/report-range";
+import { getCashWithStaff, getOwnerMonth, getOwnerRisk, getOwnerToday } from "@/lib/owner-home";
+import { cashAgePill, homeWindows } from "@/lib/owner-home-rules";
 import { getSuppliers } from "@/lib/suppliers";
-import { cn } from "@/lib/utils";
-import { daysText, formatCount, shopsText } from "@/lib/words";
+import {
+  MunimHandoverRow,
+  MunimVerifyRow,
+  OwnerApprovalRow,
+  YojoSectionHeader,
+  YojoTile,
+} from "./yojo-home-cards";
 
 const num = (v: number) => new Intl.NumberFormat("en-IN").format(v);
 const money = (p: number) => formatINR(p, { hidePaise: true });
 const short = (p: number) => (Math.abs(p) >= 1_00_000_00 ? formatINRCompact(p) : money(p));
 
-/* -------------------------------------------------------------------------
-   Reusable Portrait Action Card (Exact match to Image 2: rounded-3xl, 
-   top icon inside white/20 rounded-xl, 2-line bold text at bottom)
-   ------------------------------------------------------------------------- */
-
-interface QuickActionTileProps {
-  href: string;
-  line1: string;
-  line2?: string;
-  sub?: string;
-  icon: LucideIcon | "rupee";
-  gradient: string;
-}
-
-function QuickActionTile({ href, line1, line2, sub, icon: Icon, gradient }: QuickActionTileProps) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "group flex min-h-[142px] flex-col justify-between rounded-3xl p-3.5 text-white shadow-sm transition-all duration-200 active:scale-[0.98] hover:shadow-md hover:brightness-105",
-        gradient,
-      )}
-    >
-      <div className="flex size-10 items-center justify-center rounded-xl bg-white/20 transition-transform group-hover:scale-105">
-        {Icon === "rupee" ? (
-          <span className="text-lg font-black leading-none">&#8377;</span>
-        ) : (
-          <Icon className="size-5 text-white" strokeWidth={2.4} />
-        )}
-      </div>
-      <div>
-        <span className="text-sm font-black leading-tight block">
-          {line1}
-          {line2 ? (
-            <>
-              <br />
-              {line2}
-            </>
-          ) : null}
-        </span>
-        {sub && (
-          <span className="mt-1 block text-[11px] font-semibold text-white/80 truncate">
-            {sub}
-          </span>
-        )}
-      </div>
-    </Link>
-  );
-}
-
 /* =========================================================================
-   1. SALES SCREEN (Exact Match to Image 2)
+   1. OWNER / ADMIN HOME
    ========================================================================= */
 
-export async function SimpleSalesHome({ userId }: { userId: string }) {
-  const [s, cash] = await Promise.all([
-    getSalesHome(userId),
-    getMyCash(userId),
+export async function SimpleAdminHome() {
+  const now = new Date();
+  const w = homeWindows(now);
+
+  const [today, month, risk, cashStaff, suppliersList, adminHome, accountsHome, logisticsHome] = await Promise.all([
+    getOwnerToday(w).catch(() => null),
+    getOwnerMonth(w).catch(() => null),
+    getOwnerRisk(w, now).catch(() => null),
+    getCashWithStaff(now).catch(() => []),
+    getSuppliers().catch(() => []),
+    getAdminHome().catch(() => null),
+    getAccountsHome().catch(() => null),
+    getLogisticsHome(now).catch(() => null),
   ]);
 
+  const todayBags = today?.bags ?? 0;
+  const monthBags = month?.sales.bags ?? 0;
+  const salesPaise = today?.salesPaise ?? 0;
+  const loadedTrucksCount = logisticsHome?.trucks.length ?? 0;
+  const loadedTruckBags = logisticsHome?.trucks.reduce((sum, t) => sum + t.bags, 0) ?? 0;
+
+  const toReceivePaise = risk?.outstandingPaise ?? 0;
+  const toPayPaise = suppliersList.reduce((acc, s) => acc + Math.max(0, s.balancePaise), 0);
+  const totalStaffCash = cashStaff.reduce((acc, p) => acc + p.heldPaise, 0);
+
+  const pendingApprovals = accountsHome?.pendingOrders ?? [];
+  const totalApprovalsCount = adminHome?.approvals ?? pendingApprovals.length;
+
   return (
-    <div className="flex flex-col gap-5 font-sans pt-1">
-      {/* 4 Vibrant Portrait Action Cards (2x2 Grid) */}
-      <div className="grid grid-cols-2 gap-3">
-        <QuickActionTile
-          href="/orders/new"
-          line1="New"
-          line2="Order"
-          sub="Book cement"
-          icon={ShoppingCart}
-          gradient="bg-gradient-to-br from-emerald-400 to-teal-500"
-        />
-
-        <QuickActionTile
-          href="/receipts/new"
-          line1="Collect"
-          line2="Payment"
-          sub="Cash / UPI"
-          icon="rupee"
-          gradient="bg-gradient-to-br from-sky-400 to-blue-500"
-        />
-
-        <QuickActionTile
-          href="/orders"
-          line1="Orders"
-          sub={s.pendingRate > 0 ? `${s.pendingRate} need rate` : `${s.today} today`}
-          icon={Truck}
-          gradient="bg-gradient-to-br from-blue-500 to-indigo-600"
-        />
-
-        <QuickActionTile
-          href="/ledger"
-          line1="Shop"
-          line2="Dues"
-          sub={`${s.retailersWithDues} shops`}
-          icon={Store}
-          gradient="bg-gradient-to-br from-violet-400 to-purple-500"
-        />
-      </div>
-
-      {/* Cash & Collection Summary Strip */}
-      <div className="grid grid-cols-2 gap-3">
-        <Link
-          href="/wallet"
-          className="flex flex-col rounded-2xl border border-border/80 bg-card p-3 shadow-xs transition-colors hover:bg-muted/40"
-        >
-          <span className="text-[11px] font-semibold text-muted-foreground">Cash in Hand</span>
-          <span className="mt-0.5 truncate text-base font-black text-foreground">{money(cash.heldPaise)}</span>
-        </Link>
-        <Link
-          href="/receipts"
-          className="flex flex-col rounded-2xl border border-border/80 bg-card p-3 shadow-xs transition-colors hover:bg-muted/40"
-        >
-          <span className="text-[11px] font-semibold text-muted-foreground">Collected Today</span>
-          <span className="mt-0.5 truncate text-base font-black text-emerald-600 dark:text-emerald-400">
-            {money(s.collectedTodayPaise)}
-          </span>
-        </Link>
-      </div>
-
-      {/* Pending Dues (Max 3 + View all) */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-extrabold text-foreground">Pending Dues</h2>
-            <p className="text-xs text-muted-foreground">
-              {s.retailersWithDues} shops with dues &middot; {money(s.duesPaise)}
+    <div className="flex flex-col gap-4 pt-1">
+      {/* 1. Royal Blue 2-column Hero Card */}
+      <div className="rounded-2xl bg-[#164BB8] p-5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
+        <div className="grid grid-cols-2 divide-x divide-white/20">
+          <Link href="/reports/sales" className="pr-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+              <UiText en="Bags Sold" hi="Bori Biki" />
             </p>
-          </div>
-          <Link href="/ledger" className="text-xs font-bold text-primary hover:underline">
-            View all
+            <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(todayBags)}</p>
+            <p className="mt-1 text-xs font-medium text-blue-100 tabular">
+              {money(salesPaise)} · <UiText en={`${num(monthBags)} mo`} hi={`${num(monthBags)} mahine`} />
+            </p>
+          </Link>
+
+          <Link href="/trucks?tab=loaded" className="pl-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+              <UiText en="Loaded Trucks" hi="Bhari Gaadi" />
+            </p>
+            <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(loadedTrucksCount)}</p>
+            <p className="mt-1 text-xs font-medium text-blue-100 tabular">
+              {num(loadedTruckBags)} <UiText en="bags on wheels" hi="bori gaadi pe" />
+            </p>
           </Link>
         </div>
+      </div>
 
-        {s.collect && s.collect.length > 0 ? (
-          <div className="flex flex-col gap-3">
-            {s.collect.slice(0, 3).map((r) => (
-              <Link
-                key={r.retailerId}
-                href={`/receipts/new?retailer=${r.retailerId}`}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-xs transition-all duration-150 hover:border-primary/40 active:scale-[0.99]"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-base font-extrabold text-foreground">{r.name}</p>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{r.place || "Shop"}</p>
-                  {r.overduePaise > 0 ? (
-                    <p className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
-                      Overdue: {money(r.overduePaise)}
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-xs font-medium text-muted-foreground">Current dues</p>
-                  )}
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-base font-black text-foreground">
-                    {money(r.duePaise)}
-                  </p>
-                  <span className="mt-1 inline-block rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                    Collect &rarr;
-                  </span>
-                </div>
-              </Link>
+      {/* 2. 4 White Square Quick Action Tiles */}
+      <div className="grid grid-cols-4 gap-2.5">
+        <YojoTile href="/orders/new" en="New Order" hi="Naya Order" tone="blue" icon="cart" />
+        <YojoTile href="/receipts/new" en="Payment In" hi="Paisa Jama" tone="green" icon="rupee" />
+        <YojoTile href="/stock/purchase" en="Purchase" hi="Maal Aaya" tone="amber" icon="purchase" />
+        <YojoTile href="/more" en="More" hi="Aur Dekhein" tone="slate" icon="more" />
+      </div>
+
+      {/* 3. Centered Party Balances (To receive vs To pay) */}
+      <div className="rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+        <p className="text-center text-xs font-bold uppercase tracking-wider text-slate-400">
+          <UiText en="Party Balances" hi="Lena Hai / Dena Hai" />
+        </p>
+        <div className="mt-3 grid grid-cols-2 divide-x divide-slate-100 text-center">
+          <Link href="/ledger" className="px-2">
+            <p className="text-xs font-semibold text-slate-500">
+              <UiText en="To receive" hi="Lena Hai" />
+            </p>
+            <p className="mt-1 text-xl font-black text-[#047857] tabular">{short(toReceivePaise)}</p>
+            <p className="mt-0.5 text-[11px] font-medium text-slate-400">
+              <UiText en="From shops" hi="Dukaano se" />
+            </p>
+          </Link>
+
+          <Link href="/suppliers" className="px-2">
+            <p className="text-xs font-semibold text-slate-500">
+              <UiText en="To pay" hi="Dena Hai" />
+            </p>
+            <p className="mt-1 text-xl font-black text-[#DC2626] tabular">{short(toPayPaise)}</p>
+            <p className="mt-0.5 text-[11px] font-medium text-slate-400">
+              <UiText en="To factories" hi="Company ko" />
+            </p>
+          </Link>
+        </div>
+      </div>
+
+      {/* 4. Cash with Staff Summary Card */}
+      <Link
+        href="/wallet"
+        className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.99]"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#065F46]">
+            <Wallet className="size-5" strokeWidth={1.9} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-[#0F172A]">
+              <UiText en="Cash with Staff" hi="Staff ke paas Cash" />
+            </p>
+            <p className="truncate text-xs text-slate-500">
+              {cashStaff.length > 0
+                ? `${cashStaff.length} ${cashStaff.length === 1 ? "person" : "people"} holding cash`
+                : "No cash with staff"}
+            </p>
+          </div>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="text-base font-black text-[#047857] tabular">{money(totalStaffCash)}</p>
+          <span className="text-[11px] font-bold text-[#164BB8]">
+            <UiText en="Details →" hi="Dekhein →" />
+          </span>
+        </div>
+      </Link>
+
+      {/* 5. Approvals Cards with Segmented Hold | Approve Mint Pill */}
+      <div className="flex flex-col gap-2.5">
+        <YojoSectionHeader en="Approvals" hi="Order Manzoori" href="/approvals" count={totalApprovalsCount} />
+        {pendingApprovals.length > 0 ? (
+          <div className="flex flex-col gap-2.5">
+            {pendingApprovals.map((o) => (
+              <OwnerApprovalRow
+                key={o.id}
+                id={o.id}
+                retailerName={o.retailerName}
+                retailerPlace={o.retailerPlace}
+                productName={o.productName}
+                bags={o.bags}
+                ratePaise={o.ratePaise}
+                totalText={o.ratePaise != null ? money(o.bags * o.ratePaise) : null}
+              />
             ))}
-            {s.retailersWithDues > 3 && (
-              <Link
-                href="/ledger"
-                className="flex items-center justify-center rounded-xl border border-dashed border-border py-2 text-xs font-bold text-primary hover:bg-muted/40"
-              >
-                View all ({s.retailersWithDues}) shops with dues &rarr;
-              </Link>
-            )}
           </div>
         ) : (
-          <div className="flex min-h-20 items-center justify-center rounded-2xl border border-dashed border-border/80 bg-muted/20 text-xs font-medium text-muted-foreground">
-            No pending dues &middot; All clear
+          <div className="rounded-2xl bg-white p-4 text-center text-xs font-medium text-slate-400 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+            <UiText en="No orders waiting approval" hi="Koi order manzoori ke liye nahi hai" />
           </div>
         )}
       </div>
@@ -227,7 +187,123 @@ export async function SimpleSalesHome({ userId }: { userId: string }) {
 }
 
 /* =========================================================================
-   2. LOGISTICS SCREEN
+   2. SALESMAN HOME
+   ========================================================================= */
+
+export async function SimpleSalesHome({ userId }: { userId: string }) {
+  const [s, cash] = await Promise.all([getSalesHome(userId), getMyCash(userId)]);
+
+  return (
+    <div className="flex flex-col gap-4 pt-1">
+      {/* Royal Blue Cash in Hand Hero Card with Give to Office button */}
+      <div className="rounded-2xl bg-[#164BB8] p-5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+              <UiText en="Cash in Hand" hi="Aapke Paas Cash" />
+            </p>
+            <p className="mt-1 text-3xl font-black tracking-tight tabular">{money(cash.heldPaise)}</p>
+            {cash.pendingPaise > 0 && (
+              <p className="mt-1 text-xs font-medium text-blue-100 tabular">
+                {money(cash.pendingPaise)} <UiText en="waiting office confirm" hi="office confirm baki" />
+              </p>
+            )}
+          </div>
+          <Link
+            href="/wallet"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#164BB8] shadow-xs transition-transform active:scale-95"
+          >
+            <UiText en="Give to Office" hi="Office ko Dein" />
+            <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3 text-center">
+          <div>
+            <p className="text-lg font-black tabular">{num(s.today)}</p>
+            <p className="text-[11px] text-blue-100">
+              <UiText en="Today Orders" hi="Aaj ke Order" />
+            </p>
+          </div>
+          <div>
+            <p className="text-lg font-black tabular">{num(s.pendingRate)}</p>
+            <p className="text-[11px] text-blue-100">
+              <UiText en="Need Rate" hi="Rate Baki" />
+            </p>
+          </div>
+          <div>
+            <p className="text-lg font-black tabular">{num(s.retailersWithDues)}</p>
+            <p className="text-[11px] text-blue-100">
+              <UiText en="Shops Due" hi="Baki Dukaan" />
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Large New Order & Payment In Tiles */}
+      <div className="grid grid-cols-2 gap-3">
+        <Link
+          href="/orders/new"
+          className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.98]"
+        >
+          <div className="flex size-11 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#164BB8]">
+            <ShoppingCart className="size-5" strokeWidth={2} />
+          </div>
+          <div className="mt-4">
+            <p className="text-base font-extrabold text-[#0F172A]">
+              <UiText en="New Order" hi="Naya Order" />
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              <UiText en="Book cement bags" hi="Bori book karein" />
+            </p>
+          </div>
+        </Link>
+
+        <Link
+          href="/receipts/new"
+          className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.98]"
+        >
+          <div className="flex size-11 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#065F46]">
+            <IndianRupee className="size-5" strokeWidth={2} />
+          </div>
+          <div className="mt-4">
+            <p className="text-base font-extrabold text-[#0F172A]">
+              <UiText en="Payment In" hi="Paisa Jama" />
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              <UiText en="Cash or UPI receipt" hi="Cash ya UPI" />
+            </p>
+          </div>
+        </Link>
+      </div>
+
+      {/* Secondary Quick Row */}
+      <div className="grid grid-cols-2 gap-3">
+        <YojoTile
+          href="/orders"
+          en="My Orders"
+          hi="Mere Orders"
+          subEn={`${s.today} today`}
+          subHi={`${s.today} aaj`}
+          tone="blue"
+          icon="orders"
+        />
+        <YojoTile
+          href="/ledger"
+          en="Shop Dues"
+          hi="Dukaan Khata"
+          subEn={`${s.retailersWithDues} shops`}
+          subHi={`${s.retailersWithDues} dukaan`}
+          tone="slate"
+          icon="store"
+        />
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================================
+   3. LOGISTICS / GODOWN HOME
    ========================================================================= */
 
 export async function SimpleLogisticsHome() {
@@ -235,219 +311,204 @@ export async function SimpleLogisticsHome() {
   const s = await getLogisticsHome(now);
 
   return (
-    <div className="flex flex-col gap-5 font-sans pt-1">
-      {/* 4 Vibrant Portrait Action Cards (2x2 Grid) */}
-      <div className="grid grid-cols-2 gap-3">
-        <QuickActionTile
-          href="/stock/purchase"
-          line1="Purchase"
-          sub="Purchase cement"
-          icon={Warehouse}
-          gradient="bg-gradient-to-br from-emerald-400 to-teal-500"
-        />
+    <div className="flex flex-col gap-4 pt-1">
+      {/* Royal Blue Hero Card: Orders to Send | Loaded Trucks (Godown Bags) */}
+      <div className="rounded-2xl bg-[#164BB8] p-5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
+        <div className="grid grid-cols-2 divide-x divide-white/20">
+          <Link href="/dispatch" className="pr-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+              <UiText en="Orders to Send" hi="Bhejne Wale Order" />
+            </p>
+            <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(s.ready)}</p>
+            <p className="mt-1 text-xs font-medium text-blue-100">
+              <UiText en="Ready for dispatch" hi="Gaadi bhejne ko tayar" />
+            </p>
+          </Link>
 
-        <QuickActionTile
-          href="/stock/transfer"
-          line1="Transfer"
-          line2="Stock"
-          sub="Transfer / Unload"
-          icon={Package}
-          gradient="bg-gradient-to-br from-sky-400 to-blue-500"
-        />
-
-        <QuickActionTile
-          href="/orders"
-          line1="Orders"
-          sub={`${s.ready} ready`}
-          icon={Truck}
-          gradient="bg-gradient-to-br from-blue-500 to-indigo-600"
-        />
-
-        <QuickActionTile
-          href="/stock"
-          line1="Stock"
-          sub={`Godown - ${num(s.godown.bags)} bags`}
-          icon={Store}
-          gradient="bg-gradient-to-br from-violet-400 to-purple-500"
-        />
+          <Link href="/stock" className="pl-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+              <UiText en="Loaded Trucks" hi="Bhari Gaadi" />
+            </p>
+            <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(s.trucks.length)}</p>
+            <p className="mt-1 text-xs font-medium text-blue-100 tabular">
+              <UiText en={`Godown: ${num(s.godown.bags)} bags`} hi={`Godam: ${num(s.godown.bags)} bori`} />
+            </p>
+          </Link>
+        </div>
       </div>
 
-      {/* Stock on Wheels Section (All loaded trucks with full product details) */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-extrabold text-foreground">Stock on Wheels</h2>
-            <p className="text-xs text-muted-foreground">{s.trucks.length} trucks loaded</p>
+      {/* 2 Large Spacious Action Cards (Exact match to Salesman Home) */}
+      <div className="grid grid-cols-2 gap-3">
+        <Link
+          href="/dispatch"
+          className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.98]"
+        >
+          <div className="flex size-11 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#164BB8]">
+            <Truck className="size-5" strokeWidth={2} />
           </div>
-          <div className="flex items-center gap-1.5">
-            <RefreshButton className="size-7" />
-            <Link href="/trucks?tab=loaded" className="text-xs font-bold text-primary hover:underline">
-              View all
-            </Link>
+          <div className="mt-4">
+            <p className="text-base font-extrabold text-[#0F172A]">
+              <UiText en="Send Truck" hi="Gaadi Bhejo" />
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              <UiText en={`${s.ready} orders ready`} hi={`${s.ready} order tayar`} />
+            </p>
           </div>
-        </div>
+        </Link>
 
-        {s.trucks.length > 0 ? (
-          <div className="flex flex-col gap-3">
-            {s.trucks.slice(0, 2).map((t) => (
-              <div
-                key={t.truck}
-                className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-xs"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-base font-black tracking-tight text-foreground">{t.truck}</p>
-                    <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary">
-                      {num(t.bags)} bags
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Link
-                      href="/stock/transfer"
-                      className="inline-flex min-h-9 items-center justify-center rounded-xl border border-border bg-muted/60 px-3 py-1 text-xs font-bold text-foreground transition-all duration-150 hover:bg-muted active:scale-95"
-                    >
-                      Unload
-                    </Link>
-                    <Link
-                      href={`/dispatch?truck=${encodeURIComponent(t.truck)}`}
-                      className="inline-flex min-h-9 items-center justify-center rounded-xl bg-primary/10 px-3 py-1 text-xs font-bold text-primary transition-all duration-150 hover:bg-primary/20 active:scale-95"
-                    >
-                      Dispatch
-                    </Link>
-                  </div>
-                </div>
+        <Link
+          href="/stock/purchase"
+          className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform active:scale-[0.98]"
+        >
+          <div className="flex size-11 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#065F46]">
+            <Warehouse className="size-5" strokeWidth={2} />
+          </div>
+          <div className="mt-4">
+            <p className="text-base font-extrabold text-[#0F172A]">
+              <UiText en="New Purchase" hi="Maal Aaya" />
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              <UiText en="Add factory stock" hi="Naya stock jodein" />
+            </p>
+          </div>
+        </Link>
+      </div>
 
-                {/* Product Name with Bags list for this truck */}
-                <div className="divide-y divide-border/50 rounded-xl bg-muted/30 px-3 py-1">
-                  {t.products.map((p) => (
-                    <div
-                      key={p.name}
-                      className="flex items-center justify-between py-1.5 text-xs first:pt-1 last:pb-1"
-                    >
-                      <span className="font-semibold text-foreground">{p.name}</span>
-                      <span className="shrink-0 font-extrabold text-foreground">
-                        {num(p.bags)} bags
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-            {s.trucks.length > 2 && (
-              <Link
-                href="/trucks?tab=loaded"
-                className="flex items-center justify-center rounded-xl border border-dashed border-border py-2.5 text-xs font-bold text-primary hover:bg-muted/40"
-              >
-                View all ({s.trucks.length}) trucks &rarr;
-              </Link>
-            )}
-          </div>
-        ) : (
-          <div className="flex min-h-24 flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-muted/20 p-4 text-center">
-            <Truck className="mb-1 size-6 text-muted-foreground/60" />
-            <p className="text-xs font-semibold text-muted-foreground">No loaded trucks on wheels</p>
-          </div>
-        )}
+      {/* 2 Clean Secondary Tiles */}
+      <div className="grid grid-cols-2 gap-3">
+        <YojoTile
+          href="/stock/transfer"
+          en="Unload Truck"
+          hi="Godam Utaro"
+          subEn={`${s.trucks.length} loaded`}
+          subHi={`${s.trucks.length} bhari gaadi`}
+          tone="amber"
+          icon="package"
+        />
+        <YojoTile
+          href="/stock"
+          en="Godown Stock"
+          hi="Kul Stock"
+          subEn={`${num(s.godown.bags)} bags`}
+          subHi={`${num(s.godown.bags)} bori`}
+          tone="slate"
+          icon="building"
+        />
       </div>
     </div>
   );
 }
 
+/* =========================================================================
+   4. MUNIM / ACCOUNTS HOME
+   ========================================================================= */
+
 export async function SimpleAccountsHome() {
-  const s = await getAccountsHome();
+  const now = new Date();
+  const w = homeWindows(now);
+  const [s, today] = await Promise.all([getAccountsHome(), getOwnerToday(w).catch(() => null)]);
+
+  const todayIn = today?.collected.totalPaise ?? 0;
+  const todayCash = today?.collected.cashPaise ?? 0;
+  const todayOut = today?.purchasePaise ?? 0;
+  const handoverDays = s.oldest.handovers
+    ? Math.max(0, Math.floor((now.getTime() - s.oldest.handovers.getTime()) / 86_400_000))
+    : 0;
+  const handoverAge = s.oldest.handovers ? cashAgePill(handoverDays) : null;
 
   return (
-    <div className="flex flex-col gap-5 font-sans pt-1">
-      {/* 4 Vibrant Portrait Action Cards (2x2 Grid) */}
-      <div className="grid grid-cols-2 gap-3">
-        <QuickActionTile
-          href="/approvals"
-          line1="Approve"
-          line2="Orders"
-          sub={s.approvals > 0 ? `${s.approvals} waiting` : "All clear"}
-          icon={BadgeCheck}
-          gradient="bg-gradient-to-br from-emerald-400 to-teal-500"
-        />
+    <div className="flex flex-col gap-4 pt-1">
+      {/* Centered Cash in Hand Card (In vs Out split + Bank Deposit pill) */}
+      <div className="rounded-2xl bg-white p-5 text-center shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+          <UiText en="Cash in Hand & Today" hi="Aaj ka Hisab" />
+        </p>
+        <p className="mt-1 text-3xl font-black tracking-tight text-[#0F172A] tabular">{money(todayCash)}</p>
 
-        <QuickActionTile
-          href="/receipts/review"
-          line1="Verify"
-          line2="Online"
-          sub={s.unverifiedOnline > 0 ? `${s.unverifiedOnline} UPI waiting` : "All verified"}
-          icon={Receipt}
-          gradient="bg-gradient-to-br from-sky-400 to-blue-500"
-        />
-
-        <QuickActionTile
-          href="/wallet"
-          line1="Cash"
-          line2="Handover"
-          sub={s.handoversToConfirm > 0 ? `${s.handoversToConfirm} requests` : "No pending"}
-          icon={Wallet}
-          gradient="bg-gradient-to-br from-blue-500 to-indigo-600"
-        />
-
-        <QuickActionTile
-          href="/ledger"
-          line1="Shop"
-          line2="Ledger"
-          sub="Accounts & dues"
-          icon={Store}
-          gradient="bg-gradient-to-br from-violet-400 to-purple-500"
-        />
-      </div>
-
-      {/* Orders Waiting Approval (Max 3 + View all) */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
+        <div className="mt-4 grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 pt-3">
           <div>
-            <h2 className="text-base font-extrabold text-foreground">Waiting Approval</h2>
-            <p className="text-xs text-muted-foreground">{s.approvals} orders waiting</p>
+            <p className="text-xs font-semibold text-slate-500">
+              <UiText en="In (Collected)" hi="Aaya (Jama)" />
+            </p>
+            <p className="mt-0.5 text-base font-black text-[#047857] tabular">{money(todayIn)}</p>
           </div>
-          <Link href="/approvals" className="text-xs font-bold text-primary hover:underline">
-            View all
-          </Link>
+          <div>
+            <p className="text-xs font-semibold text-slate-500">
+              <UiText en="Out (Purchase)" hi="Gaya (Kharch)" />
+            </p>
+            <p className="mt-0.5 text-base font-black text-[#DC2626] tabular">{money(todayOut)}</p>
+          </div>
         </div>
 
-        {s.pendingOrders.length > 0 ? (
-          <div className="flex flex-col gap-3">
-            {s.pendingOrders.slice(0, 3).map((o) => (
-              <Link
-                key={o.id}
-                href="/approvals"
-                className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-xs transition-all duration-150 hover:border-primary/40 active:scale-[0.99]"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-base font-extrabold text-foreground">{o.retailerName}</p>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{o.retailerPlace}</p>
-                  <p className="mt-1 text-xs font-semibold text-foreground">
-                    {o.productName} &middot; {num(o.bags)} bags
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  {o.ratePaise != null && (
-                    <p className="text-sm font-extrabold text-foreground">
-                      {money(o.bags * o.ratePaise)}
-                    </p>
-                  )}
-                  <span className="mt-1 inline-block rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                    Approve &rarr;
-                  </span>
-                </div>
-              </Link>
+        <div className="mt-4 flex items-center justify-center gap-2">
+          <Link
+            href="/wallet"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#164BB8] px-4 py-2 text-xs font-bold text-white shadow-xs transition-transform active:scale-95"
+          >
+            <Building2 className="size-3.5" />
+            <UiText en="Bank Deposit" hi="Bank Jama" />
+          </Link>
+          <Link
+            href="/approvals"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#D1FAE5] px-4 py-2 text-xs font-bold text-[#065F46]"
+          >
+            <BadgeCheck className="size-3.5" />
+            <UiText en={`Approvals (${s.approvals})`} hi={`Manzoori (${s.approvals})`} />
+          </Link>
+        </div>
+      </div>
+
+      {/* Online / UTR Verify Cards (Reject | Verify mint pill) */}
+      <div className="flex flex-col gap-2.5">
+        <YojoSectionHeader
+          en="Online / UTR Verify"
+          hi="UPI / Bank Verify"
+          href="/receipts/review"
+          count={s.unverifiedOnline}
+        />
+        {s.pendingOnline.length > 0 ? (
+          <div className="flex flex-col gap-2.5">
+            {s.pendingOnline.map((r) => (
+              <MunimVerifyRow
+                key={r.id}
+                id={r.id}
+                retailerName={r.retailerName}
+                amountText={money(r.totalPaise)}
+                receivedOn={String(r.receivedOn)}
+              />
             ))}
-            {s.pendingOrders.length > 3 && (
-              <Link
-                href="/approvals"
-                className="flex items-center justify-center rounded-xl border border-dashed border-border py-2 text-xs font-bold text-primary hover:bg-muted/40"
-              >
-                View all ({s.approvals}) orders &rarr;
-              </Link>
-            )}
           </div>
         ) : (
-          <div className="flex min-h-20 items-center justify-center rounded-2xl border border-dashed border-border/80 bg-muted/20 text-xs font-medium text-muted-foreground">
-            No orders waiting approval
+          <div className="rounded-2xl bg-white p-4 text-center text-xs font-medium text-slate-400 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+            <UiText en="All online payments verified" hi="Sabhi UPI payment verify hain" />
+          </div>
+        )}
+      </div>
+
+      {/* Staff Handovers Cards (cash age + Receive pill) */}
+      <div className="flex flex-col gap-2.5">
+        <YojoSectionHeader
+          en="Staff Handovers"
+          hi="Staff se Cash Lena"
+          href="/wallet"
+          count={s.handoversToConfirm}
+        />
+        {s.pendingCash.length > 0 ? (
+          <div className="flex flex-col gap-2.5">
+            {s.pendingCash.map((h) => (
+              <MunimHandoverRow
+                key={h.id}
+                id={h.id}
+                collectorName={h.collectorName}
+                amountPaise={h.amountPaise}
+                amountText={money(h.amountPaise)}
+                ageLabel={handoverAge?.text ?? null}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-white p-4 text-center text-xs font-medium text-slate-400 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+            <UiText en="No pending cash handovers" hi="Koi cash handover baki nahi" />
           </div>
         )}
       </div>
@@ -456,7 +517,7 @@ export async function SimpleAccountsHome() {
 }
 
 /* =========================================================================
-   3. RETAILER SCREEN
+   5. RETAILER HOME
    ========================================================================= */
 
 export async function SimpleRetailerHome({ userId }: { userId: string }) {
@@ -466,692 +527,75 @@ export async function SimpleRetailerHome({ userId }: { userId: string }) {
   const isDue = s.balancePaise > 0;
 
   return (
-    <div className="flex flex-col gap-4 font-sans">
-      {/* Top Hero: Balance Card with Pay Online button */}
-      <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-xs">
-        <div className="flex items-start justify-between">
-          <div>
-            <span className="text-xs font-semibold text-muted-foreground">
-              {isDue ? "Outstanding Dues:" : "Advance Balance:"}
-            </span>
-            <p
-              className={cn(
-                "mt-0.5 text-3xl font-black tracking-tight",
-                isDue ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400",
-              )}
-            >
-              {money(Math.abs(s.balancePaise))}
-            </p>
-          </div>
-        </div>
+    <div className="flex flex-col gap-4 pt-1">
+      {/* Royal Blue Balance to Pay Card */}
+      <div className="rounded-2xl bg-[#164BB8] p-5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+          {isDue ? <UiText en="Balance to Pay" hi="Baki Paisa Dena Hai" /> : <UiText en="Advance Balance" hi="Advance Jama" />}
+        </p>
+        <p className="mt-1 text-3xl font-black tracking-tight tabular">{money(Math.abs(s.balancePaise))}</p>
 
-        {/* Payments Summary */}
-        <div className="mt-3.5 flex items-center justify-between border-t border-border/50 pt-3 text-xs text-muted-foreground">
-          <span>Open Orders: <strong className="text-foreground">{s.openOrders} orders</strong></span>
+        <div className="mt-4 flex items-center justify-between border-t border-white/15 pt-3 text-xs text-blue-100">
+          <span>
+            <UiText en="Open Orders:" hi="Chalu Order:" />{" "}
+            <strong className="text-white">{s.openOrders}</strong>
+          </span>
           {s.lastPayment && (
-            <span>Last Payment: <strong className="text-emerald-600 dark:text-emerald-400">{money(s.lastPayment.totalPaise)}</strong></span>
+            <span>
+              <UiText en="Last Paid:" hi="Pichhla Jama:" />{" "}
+              <strong className="text-[#D1FAE5]">{money(s.lastPayment.totalPaise)}</strong>
+            </span>
           )}
         </div>
       </div>
 
-      {/* Quick Actions (3 Vibrant Portrait Cards in a row) */}
-      <div>
-        <h2 className="mb-2.5 text-sm font-extrabold text-foreground">Quick Actions</h2>
-        <div className="grid grid-cols-3 gap-2.5">
-          <QuickActionTile
-            href="/orders/new"
-            line1="Order"
-            line2="Cement"
-            sub="PPC / OPC"
-            icon={ShoppingCart}
-            gradient="bg-gradient-to-b from-blue-600 to-indigo-700"
-          />
-
-          <QuickActionTile
-            href="/orders?show=open"
-            line1="Track"
-            line2="Delivery"
-            sub={`${s.openOrders} active`}
-            icon={Truck}
-            gradient="bg-gradient-to-b from-emerald-500 to-emerald-600"
-          />
-
-          <QuickActionTile
-            href="/ledger"
-            line1="My"
-            line2="Ledger"
-            sub="Statement & Bills"
-            icon={Store}
-            gradient="bg-gradient-to-b from-blue-600 to-blue-700"
-          />
-        </div>
+      {/* Quick Actions */}
+      <div className="grid grid-cols-2 gap-3">
+        <YojoTile
+          href="/orders/new"
+          en="Order Cement"
+          hi="Cement Mangwayein"
+          subEn="Place new order"
+          subHi="Naya order karein"
+          tone="blue"
+          icon="cart"
+        />
+        <YojoTile
+          href="/ledger"
+          en="My Ledger"
+          hi="Mera Khata"
+          subEn="Bills & payments"
+          subHi="Bill aur hisab"
+          tone="green"
+          icon="users"
+        />
       </div>
 
-      {/* Orders Status Feed */}
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-extrabold text-foreground">Active Deliveries</h2>
-          <Link href="/orders?show=open" className="text-xs font-bold text-primary hover:underline">
-            View All ({s.openOrders})
-          </Link>
-        </div>
-
+      {/* My Orders Status Card */}
+      <div className="flex flex-col gap-2.5">
+        <YojoSectionHeader en="My Orders" hi="Mere Orders" href="/orders?show=open" count={s.openOrders} />
         {s.openOrders > 0 ? (
           <Link
             href="/orders?show=open"
-            className="flex items-center justify-between rounded-2xl border border-border/80 bg-card p-4 shadow-xs transition-colors hover:bg-muted/40"
+            className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
           >
             <div>
-              <p className="text-sm font-bold text-foreground">Order In Progress</p>
-              <p className="text-xs text-muted-foreground">Truck dispatched / out for delivery</p>
+              <p className="text-sm font-bold text-[#0F172A]">
+                <UiText en={`${s.openOrders} active order(s)`} hi={`${s.openOrders} chalu order`} />
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                <UiText en="Tap to check dispatch & delivery status" hi="Gaadi aur delivery dekhne ke liye tap karein" />
+              </p>
             </div>
-            <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-              Active
+            <span className="rounded-full bg-[#D1FAE5] px-3 py-1 text-xs font-bold text-[#065F46]">
+              <UiText en="Track →" hi="Dekhein →" />
             </span>
           </Link>
         ) : (
-          <div className="flex min-h-20 items-center justify-center rounded-2xl border border-dashed border-border/80 bg-muted/20 text-xs font-medium text-muted-foreground">
-            No active orders right now
+          <div className="rounded-2xl bg-white p-4 text-center text-xs font-medium text-slate-400 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+            <UiText en="No active orders right now" hi="Abhi koi chalu order nahi hai" />
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-/* =========================================================================
-   5. ADMIN / OWNER SCREEN (Detailed Accounts, Master Management & Operations)
-   ========================================================================= */
-
-export async function SimpleAdminHome() {
-  const now = new Date();
-  const w = homeWindows(now);
-
-  const [today, month, risk, cashStaff, suppliersList, adminHome, topOverdue] = await Promise.all([
-    getOwnerToday(w).catch(() => null),
-    getOwnerMonth(w).catch(() => null),
-    getOwnerRisk(w, now).catch(() => null),
-    getCashWithStaff(now).catch(() => []),
-    getSuppliers().catch(() => []),
-    getAdminHome().catch(() => null),
-    getTopOverdue(w).catch(() => []),
-  ]);
-
-  const salesPaise = today?.salesPaise ?? 0;
-  const bags = today?.bags ?? 0;
-  const todayPurchasePaise = today?.purchasePaise ?? 0;
-  const todayPurchaseBags = today?.purchaseBags ?? 0;
-  const todayTotalCollected = today?.collected.totalPaise ?? 0;
-  const todayCash = today?.collected.cashPaise ?? 0;
-  const todayOnline = today?.collected.onlinePaise ?? 0;
-
-  const monthSalesPaise = month?.sales.paise ?? 0;
-  const monthBags = month?.sales.bags ?? 0;
-  const monthPurchasePaise = month?.purchase.paise ?? 0;
-  const monthPurchaseBags = month?.purchase.bags ?? 0;
-  const marginPaise = month?.margin.paise ?? 0;
-  const marginPerBag = month?.margin.perBagPaise ?? null;
-  const salesDelta = month ? deltaPct(month.sales.paise, month.prevSales.paise) : null;
-
-  const marketDues = risk?.outstandingPaise ?? 0;
-  const overduePct = risk?.overduePct ?? 0;
-  const totalStaffCash = cashStaff.reduce((acc, p) => acc + p.heldPaise, 0);
-  const totalSupplierPayable = suppliersList.reduce((acc, s) => acc + s.balancePaise, 0);
-  const topSupplier = suppliersList[0];
-
-  const pendingApprovals = adminHome?.approvals ?? 0;
-  const pendingDispatch = adminHome?.toDispatch ?? 0;
-  const pendingOnline = adminHome?.unverifiedOnline ?? 0;
-  const unassignedShops = adminHome?.shopsWithoutSalesRep ?? 0;
-  const totalPendingWork = pendingApprovals + pendingDispatch + pendingOnline + unassignedShops;
-
-  return (
-    <div className="flex flex-col gap-5 font-sans">
-      {/* 1. TOP HERO CARD (Detailed Business & 4 Key Accounts) */}
-      <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-xs">
-        {/* Today's Sales Header */}
-        <div className="flex items-start justify-between">
-          <div>
-            <span className="text-xs font-semibold text-muted-foreground">Today&apos;s Sales:</span>
-            <div className="mt-1 flex flex-wrap items-baseline gap-2">
-              <span className="text-3xl font-black tracking-tight text-foreground">
-                {money(salesPaise)}
-              </span>
-              <span className="text-sm font-semibold text-muted-foreground">
-                ({num(bags)} bags)
-              </span>
-            </div>
-          </div>
-
-          <div className="text-right">
-            <span className="text-xs font-semibold text-muted-foreground">Month Margin:</span>
-            <p className="mt-1 text-lg font-black text-emerald-600 dark:text-emerald-400">
-              {money(marginPaise)}
-            </p>
-          </div>
-        </div>
-
-        {/* Collected & Purchased Today Strips */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-1 rounded-xl bg-muted/40 px-3.5 py-2 text-xs">
-          <span className="font-semibold text-muted-foreground">
-            Collected Today: <strong className="text-foreground">{money(todayTotalCollected)}</strong>
-          </span>
-          <span className="text-muted-foreground text-[11px]">
-            Cash: <strong className="text-foreground">{money(todayCash)}</strong> &middot; Online: <strong className="text-foreground">{money(todayOnline)}</strong>
-          </span>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-1 rounded-xl bg-blue-500/8 px-3.5 py-2 text-xs">
-          <span className="font-semibold text-muted-foreground">
-            Today&apos;s Purchase: <strong className="text-foreground">{short(todayPurchasePaise)}</strong> ({num(todayPurchaseBags)} bags)
-          </span>
-          <span className="text-muted-foreground text-[11px]">
-            Month Purchase: <strong className="text-foreground">{short(monthPurchasePaise)}</strong> ({num(monthPurchaseBags)} bags)
-          </span>
-        </div>
-
-        {/* HAR EK ACCOUNT KA DATA (4 Key Account Balances) */}
-        <div className="mt-4 border-t border-border/60 pt-3.5">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
-              Accounts &amp; Ledger Summary
-            </span>
-            <span className="text-[11px] font-semibold text-muted-foreground">
-              Total Market &amp; Plant Balances
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            {/* 1. Market Dues (Retailers Khata) */}
-            <Link
-              href="/ledger"
-              className="group flex flex-col justify-between rounded-2xl border border-border/70 bg-muted/20 p-3 transition-colors hover:bg-muted/40 hover:border-primary/30"
-            >
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <Store className="size-3.5 text-blue-600 dark:text-blue-400" />
-                  Market Dues
-                </span>
-                <ChevronRight className="size-3.5 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
-              </div>
-              <span className="mt-2 text-base font-black tracking-tight text-foreground">
-                {short(marketDues)}
-              </span>
-              <span className="mt-0.5 text-[11px] font-medium text-muted-foreground truncate">
-                {overduePct > 0 ? `${overduePct}% Overdue` : "Shops receivable"}
-              </span>
-            </Link>
-
-            {/* 2. Factory / Supplier Account (Prism Cement etc.) */}
-            <Link
-              href="/suppliers"
-              className="group flex flex-col justify-between rounded-2xl border border-border/70 bg-muted/20 p-3 transition-colors hover:bg-muted/40 hover:border-primary/30"
-            >
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <Building2 className="size-3.5 text-amber-600 dark:text-amber-400" />
-                  Factory / Plant
-                </span>
-                <ChevronRight className="size-3.5 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
-              </div>
-              <span className="mt-2 text-base font-black tracking-tight text-foreground">
-                {short(totalSupplierPayable)}
-              </span>
-              <span className="mt-0.5 text-[11px] font-medium text-muted-foreground truncate">
-                {topSupplier ? `${topSupplier.name}` : "Supplier balance"}
-              </span>
-            </Link>
-
-            {/* 3. Staff Cash in Hand */}
-            <Link
-              href="/wallet"
-              className="group flex flex-col justify-between rounded-2xl border border-border/70 bg-muted/20 p-3 transition-colors hover:bg-muted/40 hover:border-primary/30"
-            >
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <Wallet className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Staff Cash
-                </span>
-                <ChevronRight className="size-3.5 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
-              </div>
-              <span className="mt-2 text-base font-black tracking-tight text-foreground">
-                {money(totalStaffCash)}
-              </span>
-              <span className="mt-0.5 text-[11px] font-medium text-muted-foreground truncate">
-                {cashStaff.length > 0 ? `${cashStaff.length} staff holding` : "All deposited"}
-              </span>
-            </Link>
-
-            {/* 4. Bank & Online Collections */}
-            <Link
-              href="/receipts/review"
-              className="group flex flex-col justify-between rounded-2xl border border-border/70 bg-muted/20 p-3 transition-colors hover:bg-muted/40 hover:border-primary/30"
-            >
-              <div className="flex items-center justify-between text-muted-foreground">
-                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <Receipt className="size-3.5 text-indigo-600 dark:text-indigo-400" />
-                  Online / Bank
-                </span>
-                <ChevronRight className="size-3.5 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
-              </div>
-              <span className="mt-2 text-base font-black tracking-tight text-foreground">
-                {money(month?.collected.onlinePaise ?? 0)}
-              </span>
-              <span className="mt-0.5 text-[11px] font-medium text-muted-foreground truncate">
-                {pendingOnline > 0 ? `${pendingOnline} to verify` : "Month online"}
-              </span>
-            </Link>
-          </div>
-        </div>
-
-        {/* Month Sales & Per-Bag Margin Summary */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-1 border-t border-border/50 pt-3 text-xs text-muted-foreground">
-          <span>
-            Month Sales: <strong className="text-foreground">{short(monthSalesPaise)}</strong> ({num(monthBags)} bags)
-          </span>
-          <div className="flex items-center gap-2">
-            {marginPerBag !== null && (
-              <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
-                {money(marginPerBag)}/bag
-              </span>
-            )}
-            {salesDelta !== null && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-                <TrendingUp className="size-3" />
-                {salesDelta >= 0 ? `+${salesDelta}%` : `${salesDelta}%`}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 2. PENDING TO-DO & ACTION QUEUE (Approvals, Dispatch, Verification) */}
-      {totalPendingWork > 0 && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">
-              Needs Attention ({totalPendingWork})
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {pendingApprovals > 0 && (
-              <Link
-                href="/approvals"
-                className="flex items-center justify-between rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 transition-colors hover:bg-amber-500/15"
-              >
-                <div>
-                  <span className="text-xs font-black text-amber-800 dark:text-amber-300">Approvals</span>
-                  <p className="text-[11px] text-muted-foreground">Credit &amp; rates</p>
-                </div>
-                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-black text-amber-950">
-                  {pendingApprovals}
-                </span>
-              </Link>
-            )}
-
-            {pendingDispatch > 0 && (
-              <Link
-                href="/dispatch"
-                className="flex items-center justify-between rounded-2xl border border-blue-500/30 bg-blue-500/10 p-3 transition-colors hover:bg-blue-500/15"
-              >
-                <div>
-                  <span className="text-xs font-black text-blue-800 dark:text-blue-300">Dispatch</span>
-                  <p className="text-[11px] text-muted-foreground">Orders to send</p>
-                </div>
-                <span className="rounded-full bg-blue-500 px-2 py-0.5 text-xs font-black text-white">
-                  {pendingDispatch}
-                </span>
-              </Link>
-            )}
-
-            {pendingOnline > 0 && (
-              <Link
-                href="/receipts/review"
-                className="flex items-center justify-between rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-3 transition-colors hover:bg-indigo-500/15"
-              >
-                <div>
-                  <span className="text-xs font-black text-indigo-800 dark:text-indigo-300">Verify UPI</span>
-                  <p className="text-[11px] text-muted-foreground">Online receipts</p>
-                </div>
-                <span className="rounded-full bg-indigo-500 px-2 py-0.5 text-xs font-black text-white">
-                  {pendingOnline}
-                </span>
-              </Link>
-            )}
-
-            {unassignedShops > 0 && (
-              <Link
-                href={`/retailers?filter=${NO_REP_FILTER}`}
-                className="flex items-center justify-between rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 transition-colors hover:bg-rose-500/15"
-              >
-                <div>
-                  <span className="text-xs font-black text-rose-800 dark:text-rose-300">Unassigned</span>
-                  <p className="text-[11px] text-muted-foreground">No sales rep</p>
-                </div>
-                <span className="rounded-full bg-rose-500 px-2 py-0.5 text-xs font-black text-white">
-                  {unassignedShops}
-                </span>
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 3. QUICK ACTIONS (Reports-focused 2x2 Grid) */}
-      <div>
-        <div className="mb-2.5 flex items-center justify-between">
-          <h2 className="text-sm font-extrabold text-foreground">Quick Actions</h2>
-          <Link href="/stock/purchase" className="text-xs font-bold text-primary hover:underline">
-            + Record Purchase
-          </Link>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <QuickActionTile
-            href={`/reports/purchases?from=${w.today}&to=${w.today}`}
-            line1="Purchase"
-            line2="Report"
-            sub={todayPurchaseBags > 0 ? `${short(todayPurchasePaise)} \u00b7 ${num(todayPurchaseBags)} bags` : "Truck journey & CSV"}
-            icon={PackagePlus}
-            gradient="bg-gradient-to-br from-blue-600 to-indigo-700"
-          />
-
-          <QuickActionTile
-            href={`/reports/sales?from=${w.today}&to=${w.today}`}
-            line1="Dispatch"
-            line2="Report"
-            sub={bags > 0 ? `${short(salesPaise)} \u00b7 ${num(bags)} bags` : "Register & CSV"}
-            icon={Truck}
-            gradient="bg-gradient-to-br from-sky-600 to-blue-700"
-          />
-
-          <QuickActionTile
-            href="/retailers"
-            line1="Shops &"
-            line2="Credit"
-            sub={`${short(marketDues)} due`}
-            icon={Store}
-            gradient="bg-gradient-to-br from-blue-600 to-blue-700"
-          />
-
-          <QuickActionTile
-            href="/reports"
-            line1="All Reports"
-            line2="& CSV"
-            sub="Profit, Stock & Dues"
-            icon={FileSpreadsheet}
-            gradient="bg-gradient-to-br from-emerald-600 to-emerald-700"
-          />
-        </div>
-      </div>
-
-      {/* 4. RISK, RECOVERY & STOCK METRICS (4 Metric Cards + Risk Alerts) */}
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-sm font-extrabold text-foreground">Business Health &amp; Risk</h2>
-          <Link href="/ledger?show=overdue" className="text-xs font-bold text-primary hover:underline">
-            Ledger Audit
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <Link
-            href="/ledger"
-            className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-colors hover:bg-muted/40"
-          >
-            <span className="text-xs font-semibold text-muted-foreground">Market Dues</span>
-            <span className="mt-1 text-lg font-black text-foreground">{short(marketDues)}</span>
-            <span className="text-[11px] text-muted-foreground font-medium">All retail credit</span>
-          </Link>
-
-          <Link
-            href="/ledger?show=overdue"
-            className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-colors hover:bg-muted/40"
-          >
-            <span className="text-xs font-semibold text-muted-foreground">Overdue %</span>
-            <span className={cn("mt-1 text-lg font-black", overduePct > 20 ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
-              {overduePct}%
-            </span>
-            <span className="text-[11px] text-muted-foreground font-medium">Payments delayed</span>
-          </Link>
-
-          <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs">
-            <span className="text-xs font-semibold text-muted-foreground">DSO (Collection Speed)</span>
-            <span className="mt-1 text-lg font-black text-foreground">
-              {!risk || risk.dso === null ? "\u2014" : daysText(risk.dso)}
-            </span>
-            <span className="text-[11px] text-muted-foreground font-medium">Average days</span>
-          </div>
-
-          <Link
-            href="/stock"
-            className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-colors hover:bg-muted/40"
-          >
-            <span className="text-xs font-semibold text-muted-foreground">Stock Value</span>
-            <span className="mt-1 text-lg font-black text-foreground">
-              {short(risk?.stock.valuePaise ?? 0)}
-            </span>
-            <span className="text-[11px] text-muted-foreground font-medium">
-              {risk?.stock && risk.stock.unvaluedBags > 0 ? `${formatCount(risk.stock.unvaluedBags)} bags no cost` : "Godown & trucks"}
-            </span>
-          </Link>
-        </div>
-
-        {/* Policy & Risk Alerts */}
-        {risk && risk.noLimitShops > 0 && (
-          <Link
-            href={`/retailers?filter=${NO_LIMIT_FILTER}`}
-            className="flex min-h-12 items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-900 dark:text-amber-200 transition-colors hover:bg-amber-500/15"
-          >
-            <TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <span className="flex-1">
-              {shopsText(risk.noLimitShops)} {risk.noLimitShops === 1 ? "has" : "have"} no credit limit set
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          </Link>
-        )}
-
-        {risk && risk.overrides.count > 0 && (
-          <Link
-            href={`/reports/overrides?${rangeQuery(w.mtd)}`}
-            className="flex min-h-12 items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-900 dark:text-amber-200 transition-colors hover:bg-amber-500/15"
-          >
-            <TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <span className="flex-1">{overridesMonthText(risk.overrides)}</span>
-            <ChevronRight className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          </Link>
-        )}
-      </div>
-
-      {/* 5. TOP OVERDUE SHOPS (Quick Call & Recovery Feed) */}
-      {topOverdue.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-sm font-extrabold text-foreground">Top Overdue Recovery</h2>
-            <Link href="/ledger?show=overdue" className="text-xs font-bold text-primary hover:underline">
-              View All ({topOverdue.length})
-            </Link>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            {topOverdue.slice(0, 4).map((r) => (
-              <Link
-                key={r.retailerId}
-                href={`/ledger/${r.retailerId}`}
-                className="flex items-center justify-between rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-colors hover:bg-muted/40"
-              >
-                <div>
-                  <p className="text-sm font-bold text-foreground">{r.name}</p>
-                  <p className="text-xs text-muted-foreground">{r.daysPastTerms} days overdue</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-sm font-black text-rose-600 dark:text-rose-400">
-                    {money(r.overduePaise)}
-                  </span>
-                  <span className="block text-[11px] font-semibold text-muted-foreground">Due</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 6. STAFF CASH WITH REPS */}
-      {cashStaff.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-sm font-extrabold text-foreground">Cash with Staff</h2>
-            <Link href="/wallet" className="text-xs font-bold text-primary hover:underline">
-              Handover ({cashStaff.length})
-            </Link>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            {cashStaff.map((p) => {
-              const pill = cashAgePill(p.ageDays);
-              return (
-                <Link
-                  key={p.personId}
-                  href="/wallet"
-                  className="flex items-center justify-between rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-colors hover:bg-muted/40"
-                >
-                  <div>
-                    <p className="text-sm font-bold text-foreground">{p.name}</p>
-                    <span className="text-[11px] text-muted-foreground">Sales Staff</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-black text-foreground">{money(p.heldPaise)}</span>
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
-                        pill.tone === "risk"
-                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-400"
-                          : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {pill.text}
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* 7. FACTORY / SUPPLIERS BALANCES */}
-      {suppliersList.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-sm font-extrabold text-foreground">Factory Suppliers</h2>
-            <Link href="/suppliers" className="text-xs font-bold text-primary hover:underline">
-              View All ({suppliersList.length})
-            </Link>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            {suppliersList.slice(0, 3).map((sup) => (
-              <Link
-                key={sup.id}
-                href={`/suppliers/${sup.id}`}
-                className="flex items-center justify-between rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-colors hover:bg-muted/40"
-              >
-                <div>
-                  <p className="text-sm font-bold text-foreground">{sup.name}</p>
-                  <p className="text-xs text-muted-foreground">{supplierValue(sup)}</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-sm font-black text-foreground">
-                    {short(sup.balancePaise)}
-                  </span>
-                  <span className="block text-[11px] font-semibold text-muted-foreground">Balance</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 8. MASTER MANAGEMENT & SETTINGS (6 Touch-Friendly Control Cards) */}
-      <div>
-        <h2 className="mb-2.5 text-sm font-extrabold text-foreground">Master Management &amp; Settings</h2>
-        <div className="grid grid-cols-2 gap-2.5">
-          <Link
-            href="/users"
-            className="flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-all hover:bg-muted/40 hover:border-primary/30"
-          >
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Users className="size-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-foreground">Staff &amp; Users</p>
-              <p className="text-[11px] text-muted-foreground truncate">Roles &amp; Logins</p>
-            </div>
-          </Link>
-
-          <Link
-            href="/trucks"
-            className="flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-all hover:bg-muted/40 hover:border-primary/30"
-          >
-            <div className="flex size-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
-              <Truck className="size-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-foreground">Transport Fleet</p>
-              <p className="text-[11px] text-muted-foreground truncate">Trucks &amp; Drivers</p>
-            </div>
-          </Link>
-
-          <Link
-            href="/godowns"
-            className="flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-all hover:bg-muted/40 hover:border-primary/30"
-          >
-            <div className="flex size-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
-              <Warehouse className="size-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-foreground">Godowns</p>
-              <p className="text-[11px] text-muted-foreground truncate">Warehouses &amp; Stock</p>
-            </div>
-          </Link>
-
-          <Link
-            href="/catalogue"
-            className="flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-all hover:bg-muted/40 hover:border-primary/30"
-          >
-            <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <Package className="size-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-foreground">Catalogue &amp; Rates</p>
-              <p className="text-[11px] text-muted-foreground truncate">PPC, OPC &amp; Bags</p>
-            </div>
-          </Link>
-
-          <Link
-            href="/bank-accounts"
-            className="flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-all hover:bg-muted/40 hover:border-primary/30"
-          >
-            <div className="flex size-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-              <Receipt className="size-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-foreground">Bank &amp; QR</p>
-              <p className="text-[11px] text-muted-foreground truncate">UPI &amp; Accounts</p>
-            </div>
-          </Link>
-
-          <Link
-            href="/activity"
-            className="flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-3.5 shadow-xs transition-all hover:bg-muted/40 hover:border-primary/30"
-          >
-            <div className="flex size-10 items-center justify-center rounded-xl bg-slate-500/10 text-slate-600 dark:text-slate-400">
-              <History className="size-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-foreground">Audit Trail</p>
-              <p className="text-[11px] text-muted-foreground truncate">Activity &amp; Changes</p>
-            </div>
-          </Link>
-        </div>
       </div>
     </div>
   );

@@ -4,12 +4,12 @@ import type { OrderStatus } from "@/lib/order-rules";
 export type { OrderStatus };
 
 const config: Record<OrderStatus, { label: string; chip: string; dot: string }> = {
-  placed: { label: "Placed", chip: "bg-amber-100 text-amber-800", dot: "bg-status-pending" },
-  approved: { label: "Approved", chip: "bg-emerald-100 text-emerald-800", dot: "bg-status-approved" },
-  rejected: { label: "Rejected", chip: "bg-rose-100 text-rose-800", dot: "bg-status-rejected" },
-  partly_dispatched: { label: "Partly dispatched", chip: "bg-sky-50 text-sky-800", dot: "bg-status-dispatched" },
-  dispatched: { label: "Dispatched", chip: "bg-sky-100 text-sky-800", dot: "bg-status-dispatched" },
-  cancelled: { label: "Cancelled", chip: "bg-stone-100 text-stone-700", dot: "bg-status-cancelled" },
+  placed: { label: "Placed", chip: "bg-amber-100 text-amber-800", dot: "bg-amber-500" },
+  approved: { label: "Approved", chip: "bg-[#D1FAE5] text-[#065F46]", dot: "bg-[#047857]" },
+  rejected: { label: "Rejected", chip: "bg-[#FEE2E2] text-[#DC2626]", dot: "bg-[#DC2626]" },
+  partly_dispatched: { label: "Partly dispatched", chip: "bg-[#EEF2FF] text-[#164BB8]", dot: "bg-[#164BB8]" },
+  dispatched: { label: "Dispatched", chip: "bg-[#EEF2FF] text-[#164BB8]", dot: "bg-[#164BB8]" },
+  cancelled: { label: "Cancelled", chip: "bg-slate-100 text-slate-600", dot: "bg-slate-400" },
 };
 
 /**

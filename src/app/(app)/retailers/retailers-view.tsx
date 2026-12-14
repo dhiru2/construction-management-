@@ -235,7 +235,7 @@ export function RetailersView({
             <li key={r.id}>
               <div
                 className={cn(
-                  "group rounded-3xl border border-border/70 bg-card p-4 shadow-xs space-y-3 transition-colors hover:bg-muted/40",
+                  "group rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)] space-y-3 transition-shadow hover:shadow-[0_4px_12px_rgba(15,23,42,0.08)]",
                   !r.active && "opacity-60",
                 )}
               >
