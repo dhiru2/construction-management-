@@ -1,0 +1,532 @@
+"use client";
+
+import { Calendar, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, LogIn, LogOut } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { useUiLang } from "@/components/app/lang-provider";
+import { Input } from "@/components/ui/input";
+import {
+  formatDuration,
+  formatISTTime,
+  monthRange,
+  shiftDay,
+  shiftMonth,
+  summarizeUserRange,
+  weekDaysAround,
+  workedMinutes,
+  type AttendanceRowLite,
+} from "@/lib/attendance-rules";
+import { cn } from "@/lib/utils";
+import { punchIn, punchOut } from "./actions";
+
+export type AttendanceUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: string | null;
+  phone: string | null;
+};
+
+type ViewMode = "day" | "week" | "month";
+
+const ROLE_BADGE: Record<string, string> = {
+  admin: "Owner",
+  sales: "Sales",
+  logistics: "Logistics",
+  accounts: "Munim",
+  retailer: "Retailer",
+};
+
+function shortRole(role: string | null): string {
+  if (!role) return "Staff";
+  const first = role.split(",")[0]?.trim() ?? "";
+  return ROLE_BADGE[first] ?? first;
+}
+
+/** Compact 1-tap Punch In / Punch Out card usable on both Dashboard and /attendance */
+export function TodayPunchCard({
+  todayKey,
+  myToday,
+  compact = false,
+}: {
+  todayKey: string;
+  myToday: AttendanceRowLite | null;
+  compact?: boolean;
+}) {
+  const router = useRouter();
+  const { t } = useUiLang();
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  const mins = myToday ? workedMinutes(myToday.checkInAt, myToday.checkOutAt) : null;
+  const isIn = Boolean(myToday && !myToday.checkOutAt);
+  const isDone = Boolean(myToday && myToday.checkOutAt);
+
+  function handlePunchIn() {
+    setErr(null);
+    start(async () => {
+      const res = await punchIn(note);
+      if (!res.ok) setErr(res.error);
+      else setNote("");
+      router.refresh();
+    });
+  }
+
+  function handlePunchOut() {
+    setErr(null);
+    start(async () => {
+      const res = await punchOut(note);
+      if (!res.ok) setErr(res.error);
+      else setNote("");
+      router.refresh();
+    });
+  }
+
+  return (
+    <div
+      className={cn(
+        "rounded-2xl p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]",
+        compact ? "bg-white" : "bg-[#164BB8] text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]",
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "text-[11px] font-bold uppercase tracking-wider",
+                compact ? "text-slate-400" : "text-blue-100",
+              )}
+            >
+              {t("Today Attendance", "Aaj ki Haziri")} · {todayKey}
+            </span>
+          </div>
+
+          {!myToday ? (
+            <p className={cn("mt-1 text-sm font-extrabold", compact ? "text-[#0F172A]" : "text-white")}>
+              {t("Not punched in yet", "Abhi haziri nahi lagi")}
+            </p>
+          ) : isIn ? (
+            <p className={cn("mt-1 text-sm font-extrabold", compact ? "text-[#047857]" : "text-[#D1FAE5]")}>
+              {t("In at", "Aaye:")} {formatISTTime(myToday.checkInAt)}
+            </p>
+          ) : (
+            <p className={cn("mt-1 text-sm font-extrabold", compact ? "text-[#0F172A]" : "text-white")}>
+              {formatISTTime(myToday.checkInAt)} → {formatISTTime(myToday.checkOutAt)}
+              {mins !== null && (
+                <span className={cn("ml-1.5 text-xs font-bold", compact ? "text-[#047857]" : "text-[#D1FAE5]")}>
+                  ({formatDuration(mins)})
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+
+        <div className="shrink-0">
+          {!myToday ? (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={handlePunchIn}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D1FAE5] px-4 text-xs font-extrabold text-[#065F46] transition-transform active:scale-95 disabled:opacity-60"
+            >
+              <LogIn className="size-4" />
+              {pending ? "..." : t("Punch In", "Haziri Lagayein")}
+            </button>
+          ) : isIn ? (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={handlePunchOut}
+              className={cn(
+                "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold transition-transform active:scale-95 disabled:opacity-60",
+                compact ? "bg-[#FEE2E2] text-[#DC2626]" : "bg-white text-[#164BB8]",
+              )}
+            >
+              <LogOut className="size-4" />
+              {pending ? "..." : t("Punch Out", "Chhutti Karein")}
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] px-3 py-1.5 text-xs font-bold text-[#065F46]">
+              <CheckCircle2 className="size-3.5" />
+              {t("Done", "Poora")}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {!compact && !isDone && (
+        <div className="mt-3">
+          <Input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={t("Optional note (site / godown / work)...", "Note (optional - site / godam)...")}
+            className="h-10 rounded-xl border-0 bg-white/15 text-xs text-white placeholder:text-blue-100/80 focus-visible:ring-white/40"
+          />
+        </div>
+      )}
+
+      {err && <p className={cn("mt-2 text-xs font-semibold", compact ? "text-[#DC2626]" : "text-red-200")}>{err}</p>}
+    </div>
+  );
+}
+
+export function AttendanceView({
+  isAdmin,
+  todayKey,
+  initialMode,
+  initialDay,
+  initialMonth,
+  myToday,
+  users,
+  records,
+}: {
+  isAdmin: boolean;
+  todayKey: string;
+  initialMode: ViewMode;
+  initialDay: string;
+  initialMonth: string;
+  myToday: AttendanceRowLite | null;
+  users: AttendanceUser[];
+  records: AttendanceRowLite[];
+}) {
+  const router = useRouter();
+  const { t } = useUiLang();
+  const [expandedUser, setExpandedUser] = useState<string | null>(null);
+
+  const mode = initialMode;
+  const week = weekDaysAround(initialDay);
+  const month = monthRange(initialMonth);
+
+  function go(next: { mode?: ViewMode; day?: string; month?: string }) {
+    const m = next.mode ?? mode;
+    const d = next.day ?? initialDay;
+    const mo = next.month ?? initialMonth;
+    const params = new URLSearchParams();
+    params.set("mode", m);
+    if (m === "month") params.set("month", mo);
+    else params.set("day", d);
+    router.push(`/attendance?${params.toString()}`);
+  }
+
+  // Group records by userId
+  const byUser = new Map<string, AttendanceRowLite[]>();
+  for (const r of records) {
+    const arr = byUser.get(r.userId);
+    if (arr) arr.push(r);
+    else byUser.set(r.userId, [r]);
+  }
+
+  // Day-wise summary counts
+  const dayRecByUser = new Map<string, AttendanceRowLite>();
+  for (const r of records) {
+    if (r.day === initialDay) dayRecByUser.set(r.userId, r);
+  }
+  const presentTodayCount = users.filter((u) => dayRecByUser.has(u.id)).length;
+  const absentTodayCount = Math.max(0, users.length - presentTodayCount);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* 1. Today's Punch In / Punch Out Card for logged-in user */}
+      <TodayPunchCard todayKey={todayKey} myToday={myToday} />
+
+      {/* 2. Mode Switcher: Day | Week | Month */}
+      <div className="grid grid-cols-3 gap-1.5 rounded-full bg-slate-200/70 p-1">
+        {(
+          [
+            { id: "day", en: "Day", hi: "Din" },
+            { id: "week", en: "Week", hi: "Hafta" },
+            { id: "month", en: "Month", hi: "Mahina" },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => go({ mode: tab.id })}
+            className={cn(
+              "rounded-full py-2 text-xs font-bold transition-all",
+              mode === tab.id ? "bg-[#164BB8] text-white shadow-xs" : "text-slate-600 hover:text-slate-900",
+            )}
+          >
+            {t(tab.en, tab.hi)}
+          </button>
+        ))}
+      </div>
+
+      {/* 3. Date / Week / Month Navigator */}
+      <div className="flex items-center justify-between gap-2 rounded-2xl bg-white px-3 py-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+        <button
+          type="button"
+          onClick={() => {
+            if (mode === "day") go({ day: shiftDay(initialDay, -1) });
+            else if (mode === "week") go({ day: shiftDay(initialDay, -7) });
+            else go({ month: shiftMonth(initialMonth, -1) });
+          }}
+          className="inline-flex size-9 items-center justify-center rounded-full bg-slate-100 text-slate-700 active:scale-95"
+          aria-label="Previous"
+        >
+          <ChevronLeft className="size-4" />
+        </button>
+
+        <div className="flex items-center gap-1.5 text-center">
+          <Calendar className="size-4 text-[#164BB8]" />
+          <span className="text-sm font-extrabold text-[#0F172A] tabular">
+            {mode === "day" && (initialDay === todayKey ? `${initialDay} (${t("Today", "Aaj")})` : initialDay)}
+            {mode === "week" && `${week.start.slice(5)} → ${week.end.slice(5)}`}
+            {mode === "month" && month.label}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (mode === "day") go({ day: shiftDay(initialDay, 1) });
+            else if (mode === "week") go({ day: shiftDay(initialDay, 7) });
+            else go({ month: shiftMonth(initialMonth, 1) });
+          }}
+          className="inline-flex size-9 items-center justify-center rounded-full bg-slate-100 text-slate-700 active:scale-95"
+          aria-label="Next"
+        >
+          <ChevronRight className="size-4" />
+        </button>
+      </div>
+
+      {/* 4. Admin Day Summary Strip */}
+      {isAdmin && mode === "day" && (
+        <div className="grid grid-cols-3 gap-2.5 text-center">
+          <div className="rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+            <p className="text-[11px] font-bold text-slate-400">{t("Present", "Hazir")}</p>
+            <p className="mt-0.5 text-xl font-black text-[#047857] tabular">{presentTodayCount}</p>
+          </div>
+          <div className="rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+            <p className="text-[11px] font-bold text-slate-400">{t("Absent", "Gair Hazir")}</p>
+            <p className="mt-0.5 text-xl font-black text-[#DC2626] tabular">{absentTodayCount}</p>
+          </div>
+          <div className="rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+            <p className="text-[11px] font-bold text-slate-400">{t("Total Staff", "Kul Staff")}</p>
+            <p className="mt-0.5 text-xl font-black text-[#0F172A] tabular">{users.length}</p>
+          </div>
+        </div>
+      )}
+
+      {/* 5A. DAY-WISE VIEW */}
+      {mode === "day" && (
+        <div className="flex flex-col gap-2.5">
+          {users.map((u) => {
+            const rec = dayRecByUser.get(u.id);
+            const mins = rec ? workedMinutes(rec.checkInAt, rec.checkOutAt) : null;
+            return (
+              <div
+                key={u.id}
+                className="flex items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={cn(
+                        "size-2.5 shrink-0 rounded-full",
+                        rec ? "bg-[#047857]" : initialDay <= todayKey ? "bg-[#DC2626]" : "bg-slate-300",
+                      )}
+                    />
+                    <p className="truncate text-[15px] font-extrabold text-[#0F172A]">{u.name}</p>
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                      {shortRole(u.role)}
+                    </span>
+                  </div>
+                  {rec ? (
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#047857]">
+                        <Clock className="size-3" />
+                        {formatISTTime(rec.checkInAt)}
+                      </span>
+                      <span>→</span>
+                      <span className="font-semibold text-slate-700">
+                        {rec.checkOutAt ? formatISTTime(rec.checkOutAt) : t("Working", "Kaam pe")}
+                      </span>
+                      {mins !== null && (
+                        <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[10px] font-bold text-[#164BB8] tabular">
+                          {formatDuration(mins)}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-xs text-slate-400">
+                      {initialDay <= todayKey ? t("No punch recorded", "Haziri nahi lagi") : t("Upcoming", "Aane wala din")}
+                    </p>
+                  )}
+                  {rec?.note && <p className="mt-1 text-xs italic text-slate-500">&ldquo;{rec.note}&rdquo;</p>}
+                </div>
+
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-3 py-1 text-xs font-bold",
+                    rec
+                      ? "bg-[#D1FAE5] text-[#065F46]"
+                      : initialDay <= todayKey
+                        ? "bg-[#FEE2E2] text-[#DC2626]"
+                        : "bg-slate-100 text-slate-500",
+                  )}
+                >
+                  {rec ? t("Present", "Hazir") : initialDay <= todayKey ? t("Absent", "Absent") : "—"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 5B. WEEK-WISE VIEW */}
+      {mode === "week" && (
+        <div className="flex flex-col gap-3">
+          {users.map((u) => {
+            const uRecs = byUser.get(u.id) ?? [];
+            const recByDay = new Map(uRecs.map((r) => [r.day, r]));
+            const summary = summarizeUserRange(
+              week.days.map((d) => d.key),
+              uRecs,
+              todayKey,
+            );
+            return (
+              <div
+                key={u.id}
+                className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <p className="truncate text-[15px] font-extrabold text-[#0F172A]">{u.name}</p>
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                      {shortRole(u.role)}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="rounded-full bg-[#D1FAE5] px-2.5 py-0.5 text-xs font-bold text-[#065F46] tabular">
+                      {summary.presentDays}/7 P
+                    </span>
+                    {summary.totalMinutes > 0 && (
+                      <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-[11px] font-bold text-[#164BB8] tabular">
+                        {formatDuration(summary.totalMinutes)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 7-Day Mon-Sun Grid */}
+                <div className="grid grid-cols-7 gap-1.5 text-center">
+                  {week.days.map((d) => {
+                    const rec = recByDay.get(d.key);
+                    const isFuture = d.key > todayKey;
+                    return (
+                      <button
+                        key={d.key}
+                        type="button"
+                        onClick={() => go({ mode: "day", day: d.key })}
+                        className={cn(
+                          "flex flex-col items-center rounded-xl py-1.5 text-[10px] font-bold transition-transform active:scale-95",
+                          rec
+                            ? "bg-[#D1FAE5] text-[#065F46]"
+                            : isFuture
+                              ? "bg-slate-50 text-slate-400"
+                              : "bg-[#FEE2E2] text-[#DC2626]",
+                        )}
+                      >
+                        <span className="opacity-75">{d.shortDay}</span>
+                        <span className="mt-0.5 text-xs font-black tabular">{d.dateNum}</span>
+                        <span className="mt-0.5 text-[9px]">{rec ? "P" : isFuture ? "·" : "A"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 5C. MONTH-WISE VIEW */}
+      {mode === "month" && (
+        <div className="flex flex-col gap-3">
+          {users.map((u) => {
+            const uRecs = (byUser.get(u.id) ?? []).sort((a, b) => b.day.localeCompare(a.day));
+            const summary = summarizeUserRange(month.days, uRecs, todayKey);
+            const open = expandedUser === u.id;
+            return (
+              <div
+                key={u.id}
+                className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+              >
+                <button
+                  type="button"
+                  onClick={() => setExpandedUser(open ? null : u.id)}
+                  className="flex w-full items-center justify-between gap-3 p-4 text-left"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-[15px] font-extrabold text-[#0F172A]">{u.name}</p>
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                        {shortRole(u.role)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-bold tabular">
+                      <span className="rounded-full bg-[#D1FAE5] px-2.5 py-0.5 text-[#065F46]">
+                        {summary.presentDays} {t("Present", "Hazir")}
+                      </span>
+                      <span className="rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-[#DC2626]">
+                        {summary.absentDays} {t("Absent", "Absent")}
+                      </span>
+                      {summary.totalMinutes > 0 && (
+                        <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[#164BB8]">
+                          {formatDuration(summary.totalMinutes)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={cn("size-4 shrink-0 text-slate-400 transition-transform", open && "rotate-180")}
+                  />
+                </button>
+
+                {open && (
+                  <div className="border-t border-slate-100 bg-[#F7F8FA] px-4 py-3">
+                    {uRecs.length === 0 ? (
+                      <p className="text-center text-xs text-slate-400">
+                        {t("No attendance records this month", "Is mahine koi haziri nahi hai")}
+                      </p>
+                    ) : (
+                      <ul className="flex flex-col gap-1.5">
+                        {uRecs.map((r) => {
+                          const mins = workedMinutes(r.checkInAt, r.checkOutAt);
+                          return (
+                            <li
+                              key={r.id}
+                              className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-xs"
+                            >
+                              <div>
+                                <span className="font-bold text-[#0F172A] tabular">{r.day}</span>
+                                {r.note && <span className="ml-2 text-slate-400">· {r.note}</span>}
+                              </div>
+                              <div className="flex items-center gap-2 font-semibold tabular">
+                                <span className="text-[#047857]">{formatISTTime(r.checkInAt)}</span>
+                                <span className="text-slate-300">→</span>
+                                <span className="text-slate-700">
+                                  {r.checkOutAt ? formatISTTime(r.checkOutAt) : t("In", "Chalu")}
+                                </span>
+                                {mins !== null && (
+                                  <span className="text-[11px] font-bold text-[#164BB8]">{formatDuration(mins)}</span>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

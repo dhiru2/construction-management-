@@ -1,6 +1,7 @@
 import {
   BadgeCheck,
   BookOpen,
+  CalendarCheck,
   ChartColumn,
   ChevronRight,
   Factory,
@@ -45,6 +46,7 @@ const looks: Record<string, { icon: LucideIcon; tone: Tone }> = {
   "/areas": { icon: MapPin, tone: "slate" },
   "/reports": { icon: ChartColumn, tone: "orange" },
   "/activity": { icon: History, tone: "slate" },
+  "/attendance": { icon: CalendarCheck, tone: "green" },
   "/account": { icon: KeyRound, tone: "orange" },
 };
 

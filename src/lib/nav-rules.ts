@@ -84,7 +84,13 @@ const MORE_GROUPS: MoreGroup[] = [
       { href: "/activity", label: "Activity", permission: "viewActivity" },
     ],
   },
-  { title: "Account", rows: [{ href: "/account", label: "Change password" }] },
+  {
+    title: "Account",
+    rows: [
+      { href: "/attendance", label: "Attendance" },
+      { href: "/account", label: "Change password" },
+    ],
+  },
 ];
 
 /** The More screen's groups with only the rows this role may see; empty groups are dropped. */

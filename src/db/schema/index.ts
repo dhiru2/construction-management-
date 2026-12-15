@@ -15,3 +15,4 @@ export * from "./receipts";
 export * from "./audit";
 export * from "./suppliers";
 export * from "./forms";
+export * from "./attendance";
