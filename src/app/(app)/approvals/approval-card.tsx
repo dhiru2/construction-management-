@@ -40,6 +40,7 @@ export function ApprovalCard({
   const [overNote, setOverNote] = useState("");
   const { error, setError, clearError } = useFormError([code, note, overCode, overNote]);
   const [pending, start] = useTransition();
+  const [decided, setDecided] = useState<"approved" | "rejected" | null>(null);
   const dev = rateDeviation(order.ratePaise, hint?.last?.ratePaise ?? null);
   const missing = reasonHint("reject", code, note);
   const missingOverride = reasonHint("override", overCode, overNote);
@@ -55,11 +56,15 @@ export function ApprovalCard({
         setError(res.error);
         // The server found the check red (e.g. another approval just went through): ask for a reason.
         if ("needsOverride" in res && res.needsOverride) setOverriding(true);
+      } else {
+        setDecided(decision);
       }
       // Also after an error: a changed rate or new dues show on the card at once.
       router.refresh();
     });
   }
+
+  if (decided) return null;
 
   return (
     <div

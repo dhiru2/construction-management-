@@ -2,7 +2,7 @@
 
 import { Calendar, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, LogIn, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { useUiLang } from "@/components/app/lang-provider";
 import { Input } from "@/components/ui/input";
 import {
@@ -58,14 +58,27 @@ export function TodayPunchCard({
   const [note, setNote] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [optimisticToday, setOptimisticToday] = useOptimistic<AttendanceRowLite | null, AttendanceRowLite | null>(
+    myToday,
+    (_curr, next) => next,
+  );
 
-  const mins = myToday ? workedMinutes(myToday.checkInAt, myToday.checkOutAt) : null;
-  const isIn = Boolean(myToday && !myToday.checkOutAt);
-  const isDone = Boolean(myToday && myToday.checkOutAt);
+  const mins = optimisticToday ? workedMinutes(optimisticToday.checkInAt, optimisticToday.checkOutAt) : null;
+  const isIn = Boolean(optimisticToday && !optimisticToday.checkOutAt);
+  const isDone = Boolean(optimisticToday && optimisticToday.checkOutAt);
 
   function handlePunchIn() {
     setErr(null);
     start(async () => {
+      setOptimisticToday({
+        id: "optimistic",
+        userId: "",
+        day: todayKey,
+        checkInAt: new Date().toISOString(),
+        checkOutAt: null,
+        status: "present",
+        note: note.trim(),
+      });
       const res = await punchIn(note);
       if (!res.ok) setErr(res.error);
       else setNote("");
@@ -76,6 +89,12 @@ export function TodayPunchCard({
   function handlePunchOut() {
     setErr(null);
     start(async () => {
+      if (optimisticToday) {
+        setOptimisticToday({
+          ...optimisticToday,
+          checkOutAt: new Date().toISOString(),
+        });
+      }
       const res = await punchOut(note);
       if (!res.ok) setErr(res.error);
       else setNote("");
@@ -103,17 +122,17 @@ export function TodayPunchCard({
             </span>
           </div>
 
-          {!myToday ? (
+          {!optimisticToday ? (
             <p className={cn("mt-0.5 font-extrabold", compact ? "text-xs text-[#0F172A]" : "text-sm text-white")}>
               {t("Not punched in", "Haziri baki hai")}
             </p>
           ) : isIn ? (
             <p className={cn("mt-0.5 font-extrabold", compact ? "text-xs text-[#047857]" : "text-sm text-[#D1FAE5]")}>
-              {t("In:", "Aaye:")} {formatISTTime(myToday.checkInAt)}
+              {t("In:", "Aaye:")} {formatISTTime(optimisticToday.checkInAt)}
             </p>
           ) : (
             <p className={cn("mt-0.5 font-extrabold", compact ? "text-xs text-[#0F172A]" : "text-sm text-white")}>
-              {formatISTTime(myToday.checkInAt)} → {formatISTTime(myToday.checkOutAt)}
+              {formatISTTime(optimisticToday.checkInAt)} → {formatISTTime(optimisticToday.checkOutAt)}
               {mins !== null && (
                 <span className={cn("ml-1 text-[11px] font-bold", compact ? "text-[#047857]" : "text-[#D1FAE5]")}>
                   ({formatDuration(mins)})
@@ -124,7 +143,7 @@ export function TodayPunchCard({
         </div>
 
         <div className="shrink-0">
-          {!myToday ? (
+          {!optimisticToday ? (
             <button
               type="button"
               disabled={pending}

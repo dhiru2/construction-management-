@@ -18,7 +18,7 @@ describe("navFor", () => {
     // logistics, sales, and accounts now have bottom nav tabs:
     expect(navFor("logistics").map((n) => n.href)).toEqual(["/dashboard", "/orders", "/stock", "/trucks", "/more"]);
     expect(navFor("sales").map((n) => n.href)).toEqual(["/dashboard", "/orders", "/retailers", "/ledger", "/more"]);
-    expect(navFor("accounts").map((n) => n.href)).toEqual(["/dashboard", "/orders", "/receipts", "/trucks", "/more"]);
+    expect(navFor("accounts").map((n) => n.href)).toEqual(["/dashboard", "/orders", "/receipts", "/ledger", "/more"]);
     // roles with viewLedger / dispatch permission and bottom nav:
     expect(navFor("admin").map((n) => n.href)).toEqual(["/dashboard", "/orders", "/retailers", "/trucks", "/more"]);
     expect(navFor("retailer").map((n) => n.href)).toEqual(["/dashboard", "/orders", "/ledger", "/more"]);

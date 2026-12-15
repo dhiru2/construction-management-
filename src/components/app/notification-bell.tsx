@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { Bell, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { bellBadge, NOTIFICATION_POLL_MS, shouldPoll } from "@/lib/notification-rules";
 
 export function NotificationBell({ initialUnread = 0 }: { initialUnread?: number }) {
+  const router = useRouter();
   const [unread, setUnread] = useState(initialUnread);
   const [toastMessage, setToastMessage] = useState<{
     id: string;
@@ -14,6 +16,8 @@ export function NotificationBell({ initialUnread = 0 }: { initialUnread?: number
     href: string;
   } | null>(null);
   const lastKnownIdRef = useRef<string | null>(null);
+  const lastUnreadRef = useRef<number>(initialUnread);
+  const lastRefreshAtRef = useRef<number>(Date.now());
   const isFirstPollRef = useRef(true);
 
   useEffect(() => {
@@ -28,10 +32,15 @@ export function NotificationBell({ initialUnread = 0 }: { initialUnread?: number
         const data = await res.json();
         if (!active) return;
 
-        setUnread(Number(data.unread || 0));
+        const nextUnread = Number(data.unread || 0);
+        const unreadChanged = !isFirstPollRef.current && nextUnread !== lastUnreadRef.current;
+        lastUnreadRef.current = nextUnread;
+        setUnread(nextUnread);
 
+        let hasNewNotification = false;
         if (data.latest && data.latest.id) {
           if (!isFirstPollRef.current && lastKnownIdRef.current !== data.latest.id) {
+            hasNewNotification = true;
             // New notification arrived in real-time
             const href =
               data.latest.link ||
@@ -46,6 +55,12 @@ export function NotificationBell({ initialUnread = 0 }: { initialUnread?: number
           lastKnownIdRef.current = data.latest.id;
         }
         isFirstPollRef.current = false;
+
+        // Auto-refresh current page data when new activity arrives from other users.
+        if (hasNewNotification || unreadChanged) {
+          lastRefreshAtRef.current = Date.now();
+          startTransition(() => router.refresh());
+        }
       } catch {
         // network or offline
       }
@@ -53,17 +68,28 @@ export function NotificationBell({ initialUnread = 0 }: { initialUnread?: number
 
     check();
     const interval = setInterval(check, NOTIFICATION_POLL_MS);
+
+    function onReturn() {
+      if (!shouldPoll(document.visibilityState)) return;
+      check();
+      // When returning to the app after >5s away, refresh page data in the background.
+      if (Date.now() - lastRefreshAtRef.current > 5_000) {
+        lastRefreshAtRef.current = Date.now();
+        startTransition(() => router.refresh());
+      }
+    }
+
     // Back to the app (tab shown again, phone unlocked): ask at once instead of waiting for the next turn.
-    window.addEventListener("focus", check);
-    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
 
     return () => {
       active = false;
       clearInterval(interval);
-      window.removeEventListener("focus", check);
-      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
     };
-  }, []);
+  }, [router]);
 
   const badge = bellBadge(unread);
 

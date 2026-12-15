@@ -7,7 +7,7 @@ export default async function TrucksPage({
 }: {
   searchParams?: Promise<{ tab?: string }>;
 }) {
-  await requireRole("admin", "logistics", "accounts");
+  await requireRole("admin", "logistics");
   const sp = searchParams ? await searchParams : undefined;
   const rows = await getTrucks();
   return <TrucksView rows={rows} initialTab={sp?.tab} />;
