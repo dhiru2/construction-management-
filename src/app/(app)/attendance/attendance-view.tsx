@@ -86,36 +86,36 @@ export function TodayPunchCard({
   return (
     <div
       className={cn(
-        "rounded-2xl p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)]",
-        compact ? "bg-white" : "bg-[#164BB8] text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]",
+        "rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.06)]",
+        compact ? "bg-white px-3.5 py-2.5" : "bg-[#164BB8] p-4 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]",
       )}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <span
               className={cn(
-                "text-[11px] font-bold uppercase tracking-wider",
+                "text-[10px] font-bold uppercase tracking-wider",
                 compact ? "text-slate-400" : "text-blue-100",
               )}
             >
-              {t("Today Attendance", "Aaj ki Haziri")} · {todayKey}
+              {t("Attendance", "Haziri")} · {todayKey}
             </span>
           </div>
 
           {!myToday ? (
-            <p className={cn("mt-1 text-sm font-extrabold", compact ? "text-[#0F172A]" : "text-white")}>
-              {t("Not punched in yet", "Abhi haziri nahi lagi")}
+            <p className={cn("mt-0.5 font-extrabold", compact ? "text-xs text-[#0F172A]" : "text-sm text-white")}>
+              {t("Not punched in", "Haziri baki hai")}
             </p>
           ) : isIn ? (
-            <p className={cn("mt-1 text-sm font-extrabold", compact ? "text-[#047857]" : "text-[#D1FAE5]")}>
-              {t("In at", "Aaye:")} {formatISTTime(myToday.checkInAt)}
+            <p className={cn("mt-0.5 font-extrabold", compact ? "text-xs text-[#047857]" : "text-sm text-[#D1FAE5]")}>
+              {t("In:", "Aaye:")} {formatISTTime(myToday.checkInAt)}
             </p>
           ) : (
-            <p className={cn("mt-1 text-sm font-extrabold", compact ? "text-[#0F172A]" : "text-white")}>
+            <p className={cn("mt-0.5 font-extrabold", compact ? "text-xs text-[#0F172A]" : "text-sm text-white")}>
               {formatISTTime(myToday.checkInAt)} → {formatISTTime(myToday.checkOutAt)}
               {mins !== null && (
-                <span className={cn("ml-1.5 text-xs font-bold", compact ? "text-[#047857]" : "text-[#D1FAE5]")}>
+                <span className={cn("ml-1 text-[11px] font-bold", compact ? "text-[#047857]" : "text-[#D1FAE5]")}>
                   ({formatDuration(mins)})
                 </span>
               )}
@@ -129,10 +129,13 @@ export function TodayPunchCard({
               type="button"
               disabled={pending}
               onClick={handlePunchIn}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D1FAE5] px-4 text-xs font-extrabold text-[#065F46] transition-transform active:scale-95 disabled:opacity-60"
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] font-extrabold text-[#065F46] transition-transform active:scale-95 disabled:opacity-60",
+                compact ? "h-8 px-3 text-[11px]" : "h-10 px-4 text-xs",
+              )}
             >
-              <LogIn className="size-4" />
-              {pending ? "..." : t("Punch In", "Haziri Lagayein")}
+              <LogIn className={compact ? "size-3.5" : "size-4"} />
+              {pending ? "..." : t("Punch In", "Haziri")}
             </button>
           ) : isIn ? (
             <button
@@ -140,16 +143,16 @@ export function TodayPunchCard({
               disabled={pending}
               onClick={handlePunchOut}
               className={cn(
-                "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-xs font-extrabold transition-transform active:scale-95 disabled:opacity-60",
-                compact ? "bg-[#FEE2E2] text-[#DC2626]" : "bg-white text-[#164BB8]",
+                "inline-flex items-center gap-1 rounded-full font-extrabold transition-transform active:scale-95 disabled:opacity-60",
+                compact ? "h-8 bg-[#FEE2E2] px-3 text-[11px] text-[#DC2626]" : "h-10 bg-white px-4 text-xs text-[#164BB8]",
               )}
             >
-              <LogOut className="size-4" />
-              {pending ? "..." : t("Punch Out", "Chhutti Karein")}
+              <LogOut className={compact ? "size-3.5" : "size-4"} />
+              {pending ? "..." : t("Punch Out", "Chhutti")}
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] px-3 py-1.5 text-xs font-bold text-[#065F46]">
-              <CheckCircle2 className="size-3.5" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-bold text-[#065F46]">
+              <CheckCircle2 className="size-3" />
               {t("Done", "Poora")}
             </span>
           )}
@@ -228,8 +231,8 @@ export function AttendanceView({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 1. Today's Punch In / Punch Out Card for logged-in user */}
-      <TodayPunchCard todayKey={todayKey} myToday={myToday} />
+      {/* 1. Today's Punch In / Punch Out Card for non-admin staff only */}
+      {!isAdmin && <TodayPunchCard todayKey={todayKey} myToday={myToday} />}
 
       {/* 2. Mode Switcher: Day | Week | Month */}
       <div className="grid grid-cols-3 gap-1.5 rounded-full bg-slate-200/70 p-1">

@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, Home, MoreHorizontal, Package, Receipt, Store, Truck, Wallet } from "lucide-react";
+import { CalendarCheck, ClipboardList, Home, MoreHorizontal, Package, Receipt, Store, Truck, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ const icons = {
   receipts: Receipt,
   retailers: Store,
   vehicles: Truck,
+  attendance: CalendarCheck,
   more: MoreHorizontal,
 };
 
@@ -25,6 +26,7 @@ const HI_LABELS: Record<string, string> = {
   Payments: "Paisa",
   Stock: "Godam",
   Trucks: "Gaadi",
+  Attendance: "Haziri",
   Ledger: "Khata",
   More: "More",
 };
@@ -48,13 +50,15 @@ export function BottomNav({ items }: { items: NavItem[] }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors duration-150",
+                  "flex h-16 flex-col items-center justify-center gap-0.5 font-medium transition-colors duration-150",
+                  items.length > 5 ? "text-[10px]" : "text-[11px]",
                   active ? "font-bold text-[#164BB8]" : "text-slate-500 active:text-slate-900",
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150",
+                    "flex h-7 items-center justify-center rounded-full transition-colors duration-150",
+                    items.length > 5 ? "w-10" : "w-12",
                     active ? "bg-[#D1FAE5] text-[#065F46]" : "bg-transparent",
                   )}
                 >

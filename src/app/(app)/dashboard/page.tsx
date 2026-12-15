@@ -23,12 +23,17 @@ export default async function DashboardPage() {
   const admin = isAdmin(user.role);
   const todayKey = toISTDateKey(new Date());
 
-  const [myTodayRow] = await db
-    .select()
-    .from(attendance)
-    .where(and(eq(attendance.userId, user.id), eq(attendance.day, todayKey)))
-    .limit(1)
-    .catch(() => []);
+  // Only non-admin users punch in/out on Home (shown compactly at the bottom).
+  const myTodayRow = admin
+    ? undefined
+    : (
+        await db
+          .select()
+          .from(attendance)
+          .where(and(eq(attendance.userId, user.id), eq(attendance.day, todayKey)))
+          .limit(1)
+          .catch(() => [])
+      )[0];
 
   const myToday = myTodayRow
     ? {
@@ -63,22 +68,21 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <TodayPunchCard todayKey={todayKey} myToday={myToday} compact />
-        <div className="flex justify-end px-1">
-          <Link href="/attendance" className="text-xs font-bold text-[#164BB8] hover:underline">
-            {admin ? (
-              <UiText en="All Staff Attendance (Day / Week / Month) →" hi="Sabhi Staff ki Haziri (Din / Hafta / Mahina) →" />
-            ) : (
-              <UiText en="My Attendance History →" hi="Meri Haziri History →" />
-            )}
-          </Link>
-        </div>
-      </div>
-
       {sections.map((s) => (
         <div key={s}>{renderSection(s)}</div>
       ))}
+
+      {/* Slim compact Attendance Punch bar at the bottom for non-admin users only */}
+      {!admin && (
+        <div className="mt-1 flex flex-col gap-1">
+          <TodayPunchCard todayKey={todayKey} myToday={myToday} compact />
+          <div className="flex justify-end px-1">
+            <Link href="/attendance" className="text-[11px] font-bold text-[#164BB8] hover:underline">
+              <UiText en="My Attendance History →" hi="Meri Haziri History →" />
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

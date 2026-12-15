@@ -40,12 +40,14 @@ export default async function AttendancePage({
     endDay = m.end;
   }
 
-  const [myTodayRow, usersList, rangeRows] = await Promise.all([
-    db
-      .select()
-      .from(attendance)
-      .where(and(eq(attendance.userId, user.id), eq(attendance.day, todayKey)))
-      .limit(1),
+  const [myTodayRow, rawUsersList, rangeRows] = await Promise.all([
+    admin
+      ? Promise.resolve([])
+      : db
+          .select()
+          .from(attendance)
+          .where(and(eq(attendance.userId, user.id), eq(attendance.day, todayKey)))
+          .limit(1),
     admin
       ? db
           .select({
@@ -78,6 +80,9 @@ export default async function AttendancePage({
           .where(and(eq(attendance.userId, user.id), gte(attendance.day, startDay), lte(attendance.day, endDay))),
   ]);
 
+  // Admin view tracks all non-admin staff/users (admin doesn't punch in for themselves)
+  const usersList = admin ? rawUsersList.filter((u) => !isAdmin(u.role)) : rawUsersList;
+
   const toLite = (r: typeof attendance.$inferSelect): AttendanceRowLite => ({
     id: r.id,
     userId: r.userId,
@@ -90,7 +95,7 @@ export default async function AttendancePage({
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={admin ? "Staff Attendance" : "My Attendance"} back="/dashboard" />
+      <PageHeader title={admin ? "Staff Attendance" : "My Attendance"} back={admin ? undefined : "/dashboard"} />
       <AttendanceView
         isAdmin={admin}
         todayKey={todayKey}
