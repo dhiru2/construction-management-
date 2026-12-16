@@ -19,10 +19,11 @@ import {
   getSalesHome,
 } from "@/lib/home-stats";
 import { formatINR, formatINRCompact } from "@/lib/money";
-import { getAccountsCashRanges, getCashWithStaff, getOwnerMonth, getOwnerRisk, getOwnerToday } from "@/lib/owner-home";
+import { getAccountsCashRanges, getCashWithStaff, getOwnerRisk, getOwnerSalesRanges } from "@/lib/owner-home";
 import { cashAgePill, homeWindows } from "@/lib/owner-home-rules";
 import { getSuppliers } from "@/lib/suppliers";
 import {
+  AdminHeroCard,
   MunimCashCard,
   MunimHandoverRow,
   MunimVerifyRow,
@@ -43,9 +44,13 @@ export async function SimpleAdminHome() {
   const now = new Date();
   const w = homeWindows(now);
 
-  const [today, month, risk, cashStaff, suppliersList, accountsHome, logisticsHome] = await Promise.all([
-    getOwnerToday(w).catch(() => null),
-    getOwnerMonth(w).catch(() => null),
+  const [salesRanges, risk, cashStaff, suppliersList, accountsHome, logisticsHome] = await Promise.all([
+    getOwnerSalesRanges(now).catch(() => ({
+      today: { bags: 0, salesPaise: 0 },
+      week: { bags: 0, salesPaise: 0 },
+      days15: { bags: 0, salesPaise: 0 },
+      days30: { bags: 0, salesPaise: 0 },
+    })),
     getOwnerRisk(w, now).catch(() => null),
     getCashWithStaff(now).catch(() => []),
     getSuppliers().catch(() => []),
@@ -53,9 +58,6 @@ export async function SimpleAdminHome() {
     getLogisticsHome(now).catch(() => null),
   ]);
 
-  const todayBags = today?.bags ?? 0;
-  const monthBags = month?.sales.bags ?? 0;
-  const salesPaise = today?.salesPaise ?? 0;
   const loadedTrucksCount = logisticsHome?.trucks.length ?? 0;
   const loadedTruckBags = logisticsHome?.trucks.reduce((sum, t) => sum + t.bags, 0) ?? 0;
 
@@ -68,30 +70,12 @@ export async function SimpleAdminHome() {
 
   return (
     <div className="flex flex-col gap-4 pt-1">
-      {/* 1. Royal Blue 2-column Hero Card */}
-      <div className="rounded-2xl bg-[#164BB8] p-5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
-        <div className="grid grid-cols-2 divide-x divide-white/20">
-          <Link href="/reports/sales" className="pr-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
-              <UiText en="Bags Sold" hi="Bori Biki" />
-            </p>
-            <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(todayBags)}</p>
-            <p className="mt-1 text-xs font-medium text-blue-100 tabular">
-              {money(salesPaise)} · <UiText en={`${num(monthBags)} mo`} hi={`${num(monthBags)} mahine`} />
-            </p>
-          </Link>
-
-          <Link href="/trucks?tab=loaded" className="pl-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
-              <UiText en="Loaded Trucks" hi="Bhari Gaadi" />
-            </p>
-            <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(loadedTrucksCount)}</p>
-            <p className="mt-1 text-xs font-medium text-blue-100 tabular">
-              {num(loadedTruckBags)} <UiText en="bags on wheels" hi="bori gaadi pe" />
-            </p>
-          </Link>
-        </div>
-      </div>
+      {/* 1. Royal Blue 2-column Hero Card with Today | 7d | 15d | 30d selector */}
+      <AdminHeroCard
+        salesRanges={salesRanges}
+        loadedTrucksCount={loadedTrucksCount}
+        loadedTruckBags={loadedTruckBags}
+      />
 
       {/* 2. 4 White Square Quick Action Tiles */}
       <div className="grid grid-cols-4 gap-2.5">

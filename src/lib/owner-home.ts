@@ -65,6 +65,26 @@ export async function getAccountsCashRanges(now: Date): Promise<Record<CashPerio
   return Object.fromEntries(results) as Record<CashPeriodKey, CashPeriodSummary>;
 }
 
+export type SalesPeriodSummary = { bags: number; salesPaise: number };
+
+export async function getOwnerSalesRanges(now: Date): Promise<Record<CashPeriodKey, SalesPeriodSummary>> {
+  const todayKey = toISTDateKey(now);
+  const ranges: Record<CashPeriodKey, ReportRange> = {
+    today: rangeOf(todayKey, todayKey),
+    week: rangeOf(shiftDay(todayKey, -6), todayKey),
+    days15: rangeOf(shiftDay(todayKey, -14), todayKey),
+    days30: rangeOf(shiftDay(todayKey, -29), todayKey),
+  };
+  const keys: CashPeriodKey[] = ["today", "week", "days15", "days30"];
+  const results = await Promise.all(
+    keys.map(async (k) => {
+      const sales = await getSalesReport(ranges[k]);
+      return [k, { bags: sales.bags, salesPaise: sales.valuePaise }] as const;
+    }),
+  );
+  return Object.fromEntries(results) as Record<CashPeriodKey, SalesPeriodSummary>;
+}
+
 export async function getOwnerToday(w: HomeWindows) {
   const today = rangeOf(w.today, w.today);
   const [sales, purchases, cash] = await Promise.all([getSalesReport(today), getPurchaseTotals(today), collected(today)]);

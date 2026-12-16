@@ -19,11 +19,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useUiLang } from "@/components/app/lang-provider";
 import { cn } from "@/lib/utils";
 import { formatINR } from "@/lib/money";
-import type { CashPeriodKey, CashPeriodSummary } from "@/lib/owner-home";
+import type { CashPeriodKey, CashPeriodSummary, SalesPeriodSummary } from "@/lib/owner-home";
 import { decideOrder } from "../orders/actions";
 import { verifyOnline } from "../receipts/actions";
 import { answerHandover } from "../wallet/actions";
@@ -311,6 +311,68 @@ const YOJO_ICONS = {
 
 export type YojoIconName = keyof typeof YOJO_ICONS;
 
+export function AdminHeroCard({
+  salesRanges,
+  loadedTrucksCount,
+  loadedTruckBags,
+}: {
+  salesRanges: Record<CashPeriodKey, SalesPeriodSummary>;
+  loadedTrucksCount: number;
+  loadedTruckBags: number;
+}) {
+  const { t } = useUiLang();
+  const [period, setPeriod] = useState<CashPeriodKey>("today");
+  const cur = salesRanges[period];
+  const money = (p: number) => formatINR(p, { hidePaise: true });
+
+  const tabs: { id: CashPeriodKey; en: string; hi: string }[] = [
+    { id: "today", en: "Today", hi: "Aaj" },
+    { id: "week", en: "7d", hi: "7d" },
+    { id: "days15", en: "15d", hi: "15d" },
+    { id: "days30", en: "30d", hi: "30d" },
+  ];
+
+  return (
+    <div className="rounded-2xl bg-[#164BB8] p-5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
+      <div className="mb-3 inline-flex rounded-full bg-white/15 p-0.5">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setPeriod(tab.id)}
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-[10px] font-bold transition-colors",
+              period === tab.id ? "bg-white text-[#164BB8] shadow-xs" : "text-blue-100 hover:text-white",
+            )}
+          >
+            {t(tab.en, tab.hi)}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 divide-x divide-white/20">
+        <Link href="/reports/sales" className="pr-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+            {t("Bags Sold", "Bori Biki")}
+          </p>
+          <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(cur.bags)}</p>
+          <p className="mt-1 text-xs font-medium text-blue-100 tabular">{money(cur.salesPaise)}</p>
+        </Link>
+
+        <Link href="/trucks?tab=loaded" className="pl-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+            {t("Loaded Trucks", "Bhari Gaadi")}
+          </p>
+          <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(loadedTrucksCount)}</p>
+          <p className="mt-1 text-xs font-medium text-blue-100 tabular">
+            {num(loadedTruckBags)} {t("bags on wheels", "bori gaadi pe")}
+          </p>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function MunimCashCard({
   ranges,
   approvals,
@@ -406,6 +468,19 @@ export function YojoTile({
   highlight?: boolean;
 }) {
   const { t } = useUiLang();
+  const [glowing, setGlowing] = useState(highlight);
+
+  // Glow only the changing number briefly (4s), then settle back to normal.
+  useEffect(() => {
+    if (!highlight) {
+      setGlowing(false);
+      return;
+    }
+    setGlowing(true);
+    const timer = setTimeout(() => setGlowing(false), 4_000);
+    return () => clearTimeout(timer);
+  }, [highlight, subEn]);
+
   const Icon = YOJO_ICONS[icon];
   const iconTone = {
     blue: "bg-[#EEF2FF] text-[#164BB8]",
@@ -417,18 +492,9 @@ export function YojoTile({
   return (
     <Link
       href={href}
-      className={cn(
-        "relative flex flex-col items-center justify-center gap-2 rounded-2xl bg-white p-3.5 text-center shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform duration-150 active:scale-[0.97]",
-        highlight && "ring-2 ring-amber-400/70 shadow-[0_0_18px_rgba(245,158,11,0.28)]",
-      )}
+      className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white p-3.5 text-center shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-transform duration-150 active:scale-[0.97]"
     >
-      {highlight && (
-        <span className="absolute top-2.5 right-2.5 flex size-2.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-          <span className="relative inline-flex size-2.5 rounded-full bg-amber-500" />
-        </span>
-      )}
-      <div className={cn("flex size-10 items-center justify-center rounded-xl", highlight ? "bg-amber-100 text-amber-700" : iconTone)}>
+      <div className={cn("flex size-10 items-center justify-center rounded-xl", iconTone)}>
         <Icon className="size-5" strokeWidth={1.9} />
       </div>
       <div className="min-w-0">
@@ -436,10 +502,12 @@ export function YojoTile({
         {subEn && subHi && (
           <p
             className={cn(
-              "mt-0.5 truncate text-[10px]",
-              highlight
-                ? "inline-block rounded-full bg-amber-100 px-2 py-0.5 font-extrabold text-amber-900 shadow-[0_0_10px_rgba(245,158,11,0.45)]"
-                : "font-medium text-slate-500",
+              "mt-0.5 inline-block truncate rounded-full px-2 py-0.5 text-[10px] transition-all duration-500",
+              glowing
+                ? "animate-pulse bg-amber-100 font-extrabold text-amber-900 shadow-[0_0_12px_rgba(245,158,11,0.65)]"
+                : highlight
+                  ? "font-bold text-amber-700"
+                  : "font-medium text-slate-500",
             )}
           >
             {t(subEn, subHi)}
