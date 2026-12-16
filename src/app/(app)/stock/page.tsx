@@ -1,8 +1,6 @@
 import {
   ArrowLeftRight,
-  PackageOpen,
   PackagePlus,
-  SlidersHorizontal,
   Truck,
   Warehouse,
   type LucideIcon,
@@ -14,7 +12,6 @@ import { getProducts } from "@/lib/catalogue";
 import { istDayStart } from "@/lib/home-rules";
 import { backFromMore } from "@/lib/nav-rules";
 import { can, rolesFor } from "@/lib/permissions";
-import { isAdmin } from "@/lib/roles";
 import { requireRole } from "@/lib/session";
 import { getBalances } from "@/lib/stock";
 import { truckCounts } from "@/lib/truck-rules";
@@ -25,7 +22,6 @@ import { StockView } from "./stock-view";
 
 export default async function StockPage() {
   const session = await requireRole(...rolesFor("viewStock"));
-  const admin = isAdmin(session.user.role);
   const [products, balances, trucks, sentToday] = await Promise.all([
     getProducts({ activeOnly: false }),
     getBalances(),
@@ -99,24 +95,6 @@ export default async function StockPage() {
       bg: "bg-purple-500/10 dark:bg-purple-500/20",
       text: "text-purple-600 dark:text-purple-400",
     },
-    ...(admin
-      ? [
-          {
-            href: "/stock/opening",
-            label: "Opening",
-            icon: PackageOpen,
-            bg: "bg-indigo-500/10 dark:bg-indigo-500/20",
-            text: "text-indigo-600 dark:text-indigo-400",
-          },
-          {
-            href: "/stock/adjust",
-            label: "Adjust",
-            icon: SlidersHorizontal,
-            bg: "bg-rose-500/10 dark:bg-rose-500/20",
-            text: "text-rose-600 dark:text-rose-400",
-          },
-        ]
-      : []),
   ];
 
   return (
