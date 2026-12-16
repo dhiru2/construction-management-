@@ -161,6 +161,18 @@ export function TransferForm({
     }
   }
 
+  function placeSummary(placeKey: string): string {
+    const lines = balances
+      .filter((b) => b.placeKey === placeKey && b.bags > 0)
+      .map((b) => {
+        const prod = products.find((p) => p.id === b.productId);
+        return { name: prod?.name ?? "Unknown", bags: b.bags };
+      })
+      .sort((a, b) => b.bags - a.bags);
+    if (lines.length === 0) return "";
+    return lines.map((l) => `${l.bags} ${l.name}`).join(", ");
+  }
+
   function placeOptionsWithStock(placeList: PlaceOption[]) {
     return [
       { label: "Godowns", kind: "godown" },
@@ -171,12 +183,10 @@ export function TransferForm({
         options: placeList
           .filter((p) => p.kind === g.kind)
           .map((p) => {
-            const stockHere = balances
-              .filter((b) => b.placeKey === p.key)
-              .reduce((sum, b) => sum + b.bags, 0);
+            const summary = placeSummary(p.key);
             return {
               value: p.key,
-              label: stockHere > 0 ? `${p.name} (${stockHere} bags in stock)` : p.name,
+              label: summary ? `${p.name} (${summary})` : p.name,
             };
           }),
       }))
@@ -263,6 +273,44 @@ export function TransferForm({
       <SelectField label="Product" value={productId} onChange={setProductPick} groups={productGroups(brandProducts)} />
 
       <SelectField label={fromLabel} value={from} onChange={handleFromChange} groups={placeOptionsWithStock(places)} />
+
+      {inStockAtFrom.length > 0 && (
+        <div className="flex flex-col gap-1.5 rounded-xl bg-slate-100/80 px-3 py-2.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            In {fromObj?.name ?? "Source"}
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {inStockAtFrom.map((b) => {
+              const prod = products.find((p) => p.id === b.productId);
+              if (!prod) return null;
+              const selected = prod.id === productId;
+              return (
+                <button
+                  key={b.productId}
+                  type="button"
+                  onClick={() => {
+                    setBrandPick(prod.brandId);
+                    setProductPick(prod.id);
+                    setDigits(String(b.bags));
+                    clearError();
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold transition-colors",
+                    selected
+                      ? "bg-[#164BB8] text-white shadow-xs"
+                      : "bg-white text-slate-700 hover:bg-slate-200",
+                  )}
+                >
+                  <span>{prod.brand ? `${prod.brand} ${prod.name}` : prod.name}</span>
+                  <span className={cn("tabular", selected ? "text-blue-100" : "text-slate-500")}>
+                    · {b.bags} bags
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
