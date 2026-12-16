@@ -16,3 +16,4 @@ export * from "./audit";
 export * from "./suppliers";
 export * from "./forms";
 export * from "./attendance";
+export * from "./leads";

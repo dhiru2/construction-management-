@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarCheck, ClipboardList, Home, MoreHorizontal, Package, Receipt, Store, Truck, Wallet } from "lucide-react";
+import { CalendarCheck, ClipboardList, Home, MapPin, MoreHorizontal, Package, Receipt, Store, Truck, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ const icons = {
   retailers: Store,
   vehicles: Truck,
   attendance: CalendarCheck,
+  leads: MapPin,
   more: MoreHorizontal,
 };
 
@@ -27,6 +28,7 @@ const HI_LABELS: Record<string, string> = {
   Stock: "Godam",
   Trucks: "Gaadi",
   Attendance: "Haziri",
+  Leads: "Leads",
   Ledger: "Khata",
   More: "More",
 };

@@ -7,18 +7,23 @@ import { LangProvider, LangToggle } from "@/components/app/lang-provider";
 import { NotificationBell } from "@/components/app/notification-bell";
 import { RefreshButton } from "@/components/app/refresh-button";
 import { navFor } from "@/lib/nav-rules";
-import { can } from "@/lib/permissions";
+import { can, isStaff } from "@/lib/permissions";
 import { isAdmin } from "@/lib/roles";
 import { requireUser } from "@/lib/session";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { user } = await requireUser();
   const baseNav = navFor(user.role);
-  // Give Admin a dedicated Attendance tab right before More
-  const nav = isAdmin(user.role)
+  const staff = isStaff(user.role);
+  // Give Admin Attendance + all staff Leads right before More
+  const extraTabs = [
+    ...(isAdmin(user.role) ? [{ href: "/attendance", label: "Attendance", icon: "attendance" as const }] : []),
+    ...(staff ? [{ href: "/leads", label: "Leads", icon: "leads" as const }] : []),
+  ];
+  const nav = extraTabs.length
     ? [
         ...baseNav.filter((item) => item.href !== "/more"),
-        { href: "/attendance", label: "Attendance", icon: "attendance" as const },
+        ...extraTabs,
         ...baseNav.filter((item) => item.href === "/more"),
       ]
     : baseNav;
