@@ -43,6 +43,17 @@ function shortRole(role: string | null): string {
   return ROLE_BADGE[first] ?? first;
 }
 
+function formatDayLabel(dayKey: string, includeYear = false): string {
+  const dt = new Date(`${dayKey}T12:00:00+05:30`);
+  if (Number.isNaN(dt.getTime())) return dayKey;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    ...(includeYear ? { year: "numeric" } : {}),
+    timeZone: "Asia/Kolkata",
+  }).format(dt);
+}
+
 /** Compact 1-tap Punch In / Punch Out card usable on both Dashboard and /attendance */
 export function TodayPunchCard({
   todayKey,
@@ -216,6 +227,7 @@ export function AttendanceView({
   const router = useRouter();
   const { t } = useUiLang();
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
+  const [dayFilter, setDayFilter] = useState<"all" | "present" | "absent">("all");
 
   const mode = initialMode;
   const week = weekDaysAround(initialDay);
@@ -294,8 +306,11 @@ export function AttendanceView({
         <div className="flex items-center gap-1.5 text-center">
           <Calendar className="size-4 text-[#164BB8]" />
           <span className="text-sm font-extrabold text-[#0F172A] tabular">
-            {mode === "day" && (initialDay === todayKey ? `${initialDay} (${t("Today", "Aaj")})` : initialDay)}
-            {mode === "week" && `${week.start.slice(5)} → ${week.end.slice(5)}`}
+            {mode === "day" &&
+              (initialDay === todayKey
+                ? `${formatDayLabel(initialDay, true)} (${t("Today", "Aaj")})`
+                : formatDayLabel(initialDay, true))}
+            {mode === "week" && `${formatDayLabel(week.start)} → ${formatDayLabel(week.end)}`}
             {mode === "month" && month.label}
           </span>
         </div>
@@ -314,28 +329,55 @@ export function AttendanceView({
         </button>
       </div>
 
-      {/* 4. Admin Day Summary Strip */}
+      {/* 4. Admin Day Summary Strip (clickable filters) */}
       {isAdmin && mode === "day" && (
         <div className="grid grid-cols-3 gap-2.5 text-center">
-          <div className="rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+          <button
+            type="button"
+            onClick={() => setDayFilter((f) => (f === "present" ? "all" : "present"))}
+            className={cn(
+              "rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-all active:scale-95",
+              dayFilter === "present" && "ring-2 ring-[#047857] bg-[#ECFDF5]",
+            )}
+          >
             <p className="text-[11px] font-bold text-slate-400">{t("Present", "Hazir")}</p>
             <p className="mt-0.5 text-xl font-black text-[#047857] tabular">{presentTodayCount}</p>
-          </div>
-          <div className="rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+          </button>
+          <button
+            type="button"
+            onClick={() => setDayFilter((f) => (f === "absent" ? "all" : "absent"))}
+            className={cn(
+              "rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-all active:scale-95",
+              dayFilter === "absent" && "ring-2 ring-[#DC2626] bg-[#FEF2F2]",
+            )}
+          >
             <p className="text-[11px] font-bold text-slate-400">{t("Absent", "Gair Hazir")}</p>
             <p className="mt-0.5 text-xl font-black text-[#DC2626] tabular">{absentTodayCount}</p>
-          </div>
-          <div className="rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+          </button>
+          <button
+            type="button"
+            onClick={() => setDayFilter("all")}
+            className={cn(
+              "rounded-2xl bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition-all active:scale-95",
+              dayFilter === "all" && "ring-2 ring-[#164BB8]/40",
+            )}
+          >
             <p className="text-[11px] font-bold text-slate-400">{t("Total Staff", "Kul Staff")}</p>
             <p className="mt-0.5 text-xl font-black text-[#0F172A] tabular">{users.length}</p>
-          </div>
+          </button>
         </div>
       )}
 
       {/* 5A. DAY-WISE VIEW */}
       {mode === "day" && (
         <div className="flex flex-col gap-2.5">
-          {users.map((u) => {
+          {users
+            .filter((u) => {
+              if (!isAdmin || dayFilter === "all") return true;
+              const isPresent = dayRecByUser.has(u.id);
+              return dayFilter === "present" ? isPresent : !isPresent;
+            })
+            .map((u) => {
             const rec = dayRecByUser.get(u.id);
             const mins = rec ? workedMinutes(rec.checkInAt, rec.checkOutAt) : null;
             return (
