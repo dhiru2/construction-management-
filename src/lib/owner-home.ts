@@ -16,6 +16,8 @@ import {
   type HomeWindows,
 } from "@/lib/owner-home-rules";
 import { istStartOf, rangeOf, type ReportRange } from "@/lib/report-range";
+import { shiftDay } from "@/lib/attendance-rules";
+import { toISTDateKey } from "@/lib/datetime";
 import { getProfitReport, getPurchaseTotals, getSalesReport, paymentsReceivedIn, purchaseCostRows } from "@/lib/reports";
 import { purchaseCostTotals } from "@/lib/sales-report";
 import { paymentsByMode } from "@/lib/staff-report";
@@ -34,6 +36,34 @@ async function collected(range: ReportRange) {
 
 /** The overdue rows once per request and IST day (Risk and Top overdue share them). */
 const overdueRows = cache((dayKey: string) => getOverdueRows(istStartOf(dayKey)));
+
+export type CashPeriodKey = "today" | "week" | "days15" | "days30";
+export type CashPeriodSummary = { cashPaise: number; inPaise: number; outPaise: number };
+
+export async function getAccountsCashRanges(now: Date): Promise<Record<CashPeriodKey, CashPeriodSummary>> {
+  const todayKey = toISTDateKey(now);
+  const ranges: Record<CashPeriodKey, ReportRange> = {
+    today: rangeOf(todayKey, todayKey),
+    week: rangeOf(shiftDay(todayKey, -6), todayKey),
+    days15: rangeOf(shiftDay(todayKey, -14), todayKey),
+    days30: rangeOf(shiftDay(todayKey, -29), todayKey),
+  };
+  const keys: CashPeriodKey[] = ["today", "week", "days15", "days30"];
+  const results = await Promise.all(
+    keys.map(async (k) => {
+      const [cash, purchases] = await Promise.all([collected(ranges[k]), getPurchaseTotals(ranges[k])]);
+      return [
+        k,
+        {
+          cashPaise: cash.cashPaise,
+          inPaise: cash.totalPaise,
+          outPaise: purchases.valuePaise,
+        },
+      ] as const;
+    }),
+  );
+  return Object.fromEntries(results) as Record<CashPeriodKey, CashPeriodSummary>;
+}
 
 export async function getOwnerToday(w: HomeWindows) {
   const today = rangeOf(w.today, w.today);

@@ -19,10 +19,11 @@ import {
   getSalesHome,
 } from "@/lib/home-stats";
 import { formatINR, formatINRCompact } from "@/lib/money";
-import { getCashWithStaff, getOwnerMonth, getOwnerRisk, getOwnerToday } from "@/lib/owner-home";
+import { getAccountsCashRanges, getCashWithStaff, getOwnerMonth, getOwnerRisk, getOwnerToday } from "@/lib/owner-home";
 import { cashAgePill, homeWindows } from "@/lib/owner-home-rules";
 import { getSuppliers } from "@/lib/suppliers";
 import {
+  MunimCashCard,
   MunimHandoverRow,
   MunimVerifyRow,
   OwnerApprovalRow,
@@ -294,6 +295,7 @@ export async function SimpleSalesHome({ userId }: { userId: string }) {
           subHi={`${s.retailersWithDues} dukaan`}
           tone="slate"
           icon="store"
+          highlight={s.retailersWithDues > 0}
         />
       </div>
     </div>
@@ -403,12 +405,16 @@ export async function SimpleLogisticsHome() {
 
 export async function SimpleAccountsHome() {
   const now = new Date();
-  const w = homeWindows(now);
-  const [s, today] = await Promise.all([getAccountsHome(), getOwnerToday(w).catch(() => null)]);
+  const [s, cashRanges] = await Promise.all([
+    getAccountsHome(),
+    getAccountsCashRanges(now).catch(() => ({
+      today: { cashPaise: 0, inPaise: 0, outPaise: 0 },
+      week: { cashPaise: 0, inPaise: 0, outPaise: 0 },
+      days15: { cashPaise: 0, inPaise: 0, outPaise: 0 },
+      days30: { cashPaise: 0, inPaise: 0, outPaise: 0 },
+    })),
+  ]);
 
-  const todayIn = today?.collected.totalPaise ?? 0;
-  const todayCash = today?.collected.cashPaise ?? 0;
-  const todayOut = today?.purchasePaise ?? 0;
   const handoverDays = s.oldest.handovers
     ? Math.max(0, Math.floor((now.getTime() - s.oldest.handovers.getTime()) / 86_400_000))
     : 0;
@@ -416,45 +422,8 @@ export async function SimpleAccountsHome() {
 
   return (
     <div className="flex flex-col gap-4 pt-1">
-      {/* Centered Cash in Hand Card (In vs Out split + Bank Deposit pill) */}
-      <div className="rounded-2xl bg-white p-5 text-center shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-          <UiText en="Cash in Hand & Today" hi="Aaj ka Hisab" />
-        </p>
-        <p className="mt-1 text-3xl font-black tracking-tight text-[#0F172A] tabular">{money(todayCash)}</p>
-
-        <div className="mt-4 grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 pt-3">
-          <div>
-            <p className="text-xs font-semibold text-slate-500">
-              <UiText en="In (Collected)" hi="Aaya (Jama)" />
-            </p>
-            <p className="mt-0.5 text-base font-black text-[#047857] tabular">{money(todayIn)}</p>
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-slate-500">
-              <UiText en="Out (Purchase)" hi="Gaya (Kharch)" />
-            </p>
-            <p className="mt-0.5 text-base font-black text-[#DC2626] tabular">{money(todayOut)}</p>
-          </div>
-        </div>
-
-        <div className="mt-4 flex items-center justify-center gap-2">
-          <Link
-            href="/wallet"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#164BB8] px-4 py-2 text-xs font-bold text-white shadow-xs transition-transform active:scale-95"
-          >
-            <Building2 className="size-3.5" />
-            <UiText en="Bank Deposit" hi="Bank Jama" />
-          </Link>
-          <Link
-            href="/approvals"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#D1FAE5] px-4 py-2 text-xs font-bold text-[#065F46]"
-          >
-            <BadgeCheck className="size-3.5" />
-            <UiText en={`Approvals (${s.approvals})`} hi={`Manzoori (${s.approvals})`} />
-          </Link>
-        </div>
-      </div>
+      {/* Centered Cash in Hand Card with Today | Week | 15d | 30d tabs */}
+      <MunimCashCard ranges={cashRanges} approvals={s.approvals} />
 
       {/* Online / UTR Verify Cards (Reject | Verify mint pill) */}
       <div className="flex flex-col gap-2.5">
