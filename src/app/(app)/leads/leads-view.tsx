@@ -23,19 +23,7 @@ import { Input } from "@/components/ui/input";
 import { formatISTTime } from "@/lib/attendance-rules";
 import { cn } from "@/lib/utils";
 import { createLead, type LeadCardRow } from "./actions";
-
-const ROLE_BADGE: Record<string, string> = {
-  admin: "Owner",
-  sales: "Sales",
-  logistics: "Logistics",
-  accounts: "Munim",
-};
-
-function shortRole(role: string | null): string {
-  if (!role) return "Staff";
-  const first = role.split(",")[0]?.trim() ?? "";
-  return ROLE_BADGE[first] ?? first;
-}
+import type { SalespersonOption } from "./page";
 
 /** Compresses a live video frame into a lightweight JPEG data URL (max 800px). */
 function captureVideoFrame(video: HTMLVideoElement): string {
@@ -57,11 +45,11 @@ function captureVideoFrame(video: HTMLVideoElement): string {
 
 export function LeadsView({
   isAdmin,
-  currentUserId,
+  salespeople,
   initialLeads,
 }: {
   isAdmin: boolean;
-  currentUserId: string;
+  salespeople: SalespersonOption[];
   initialLeads: LeadCardRow[];
 }) {
   const { t } = useUiLang();
@@ -70,10 +58,13 @@ export function LeadsView({
     setItems(initialLeads);
   }, [initialLeads]);
 
-  // Form open/close
-  const [formOpen, setFormOpen] = useState(initialLeads.length === 0);
+  // Salesperson top nav tabs: "list" vs "new"
+  const [salesTab, setSalesTab] = useState<"list" | "new">(initialLeads.length === 0 ? "new" : "list");
 
-  // Lead form fields
+  // Admin top nav tab: "all" or salesperson userId
+  const [adminTab, setAdminTab] = useState<string>("all");
+
+  // Lead form fields (Salesperson only)
   const [leadType, setLeadType] = useState<"plant" | "individual">("plant");
   const [name, setName] = useState("");
   const [contactName, setContactName] = useState("");
@@ -102,9 +93,10 @@ export function LeadsView({
 
   // Filters & Lightbox
   const [typeFilter, setTypeFilter] = useState<"all" | "plant" | "individual">("all");
-  const [staffFilter, setStaffFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [previewPhoto, setPreviewPhoto] = useState<LeadCardRow | null>(null);
+
+  const formOpen = !isAdmin && salesTab === "new";
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -207,7 +199,6 @@ export function LeadsView({
     if (dataUrl) {
       setPhotoDataUrl(dataUrl);
       stopCamera();
-      // Refresh location at the moment of capture if not yet fetched
       if (latitude === null) fetchLocation();
     }
   }
@@ -245,24 +236,48 @@ export function LeadsView({
       setNote("");
       setPhotoDataUrl("");
       setSavedBanner(true);
-      setFormOpen(false);
+      setSalesTab("list");
       stopCamera();
     });
   }
 
-  const staffOptions = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const item of items) {
-      if (!map.has(item.userId)) map.set(item.userId, item.userName);
+  // Merge all active salespeople with any author in items so every salesperson appears in Admin's top nav tabs
+  const adminTabs = useMemo(() => {
+    if (!isAdmin) return [];
+    const countsById = new Map<string, number>();
+    const namesById = new Map<string, string>();
+    for (const sp of salespeople) {
+      namesById.set(sp.id, sp.name);
+      countsById.set(sp.id, 0);
     }
-    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [items]);
+    for (const item of items) {
+      if (!namesById.has(item.userId)) namesById.set(item.userId, item.userName);
+      countsById.set(item.userId, (countsById.get(item.userId) ?? 0) + 1);
+    }
+    return [...namesById.entries()]
+      .map(([id, label]) => ({ id, name: label, count: countsById.get(id) ?? 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [isAdmin, salespeople, items]);
+
+  const tabScopedItems = useMemo(() => {
+    if (!isAdmin || adminTab === "all") return items;
+    return items.filter((item) => item.userId === adminTab);
+  }, [items, isAdmin, adminTab]);
+
+  const counts = useMemo(() => {
+    let plant = 0;
+    let individual = 0;
+    for (const item of tabScopedItems) {
+      if (item.leadType === "plant") plant++;
+      else individual++;
+    }
+    return { total: tabScopedItems.length, plant, individual };
+  }, [tabScopedItems]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return items.filter((item) => {
+    return tabScopedItems.filter((item) => {
       if (typeFilter !== "all" && item.leadType !== typeFilter) return false;
-      if (isAdmin && staffFilter !== "all" && item.userId !== staffFilter) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -273,46 +288,111 @@ export function LeadsView({
         item.userName.toLowerCase().includes(q)
       );
     });
-  }, [items, typeFilter, staffFilter, search, isAdmin]);
-
-  const counts = useMemo(() => {
-    let plant = 0;
-    let individual = 0;
-    for (const item of items) {
-      if (item.leadType === "plant") plant++;
-      else individual++;
-    }
-    return { total: items.length, plant, individual };
-  }, [items]);
+  }, [tabScopedItems, typeFilter, search]);
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Top Summary Card + New Lead Trigger */}
-      <div className="rounded-2xl bg-[#164BB8] p-4 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
-              {isAdmin ? t("All Field Leads", "Sabhi Field Leads") : t("My Field Leads", "Meri Field Leads")}
-            </p>
-            <div className="mt-1 flex items-baseline gap-3">
-              <span className="text-3xl font-black tabular">{counts.total}</span>
-              <span className="text-xs font-semibold text-blue-100">
-                {counts.plant} {t("Plant", "Plant")} · {counts.individual} {t("Individual", "Individual")}
+    <div className="flex flex-col gap-3.5">
+      {/* Top Nav Tabs */}
+      {isAdmin ? (
+        <div className="-mx-4 overflow-x-auto px-4 pb-1">
+          <div className="inline-flex min-w-full gap-1.5 rounded-2xl bg-white p-1.5 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+            <button
+              type="button"
+              onClick={() => setAdminTab("all")}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors",
+                adminTab === "all" ? "bg-[#164BB8] text-white shadow-sm" : "text-slate-600 hover:bg-slate-100",
+              )}
+            >
+              <span>{t("All", "All")}</span>
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular",
+                  adminTab === "all" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600",
+                )}
+              >
+                {items.length}
               </span>
-            </div>
+            </button>
+
+            {adminTabs.map((sp) => (
+              <button
+                key={sp.id}
+                type="button"
+                onClick={() => setAdminTab(sp.id)}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors",
+                  adminTab === sp.id ? "bg-[#164BB8] text-white shadow-sm" : "text-slate-600 hover:bg-slate-100",
+                )}
+              >
+                <span>{sp.name}</span>
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular",
+                    adminTab === sp.id ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600",
+                  )}
+                >
+                  {sp.count}
+                </span>
+              </button>
+            ))}
           </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-white p-1.5 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+          <button
+            type="button"
+            onClick={() => {
+              setErr(null);
+              setSalesTab("list");
+            }}
+            className={cn(
+              "inline-flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-colors",
+              salesTab === "list" ? "bg-[#164BB8] text-white shadow-sm" : "text-slate-600 hover:bg-slate-100",
+            )}
+          >
+            <span>{t("My Leads", "Meri Leads")}</span>
+            <span
+              className={cn(
+                "rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular",
+                salesTab === "list" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600",
+              )}
+            >
+              {items.length}
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => {
               setErr(null);
               setSavedBanner(false);
-              setFormOpen((v) => !v);
+              setSalesTab("new");
             }}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#D1FAE5] px-4 text-xs font-extrabold text-[#065F46] transition-transform active:scale-95"
+            className={cn(
+              "inline-flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-colors",
+              salesTab === "new" ? "bg-[#047857] text-white shadow-sm" : "text-slate-600 hover:bg-slate-100",
+            )}
           >
-            {formOpen ? <X className="size-4" /> : <Plus className="size-4" />}
-            {formOpen ? t("Close", "Band Karein") : t("New Lead", "Naya Lead")}
+            <Plus className="size-4" />
+            <span>{t("Add Lead", "Naya Lead")}</span>
           </button>
+        </div>
+      )}
+
+      {/* Summary Hero Card */}
+      <div className="rounded-2xl bg-[#164BB8] p-4 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+          {isAdmin
+            ? adminTab === "all"
+              ? t("All Salespeople Leads", "Sabhi Salesperson Leads")
+              : `${adminTabs.find((a) => a.id === adminTab)?.name ?? "Sales"} · ${t("Leads", "Leads")}`
+            : t("My Field Leads", "Meri Field Leads")}
+        </p>
+        <div className="mt-1 flex items-baseline gap-3">
+          <span className="text-3xl font-black tabular">{counts.total}</span>
+          <span className="text-xs font-semibold text-blue-100">
+            {counts.plant} {t("Plant", "Plant")} · {counts.individual} {t("Individual", "Individual")}
+          </span>
         </div>
       </div>
 
@@ -323,8 +403,8 @@ export function LeadsView({
         </div>
       )}
 
-      {/* Lead Generate Form */}
-      {formOpen && (
+      {/* Lead Generate Form (Salesperson only) */}
+      {formOpen ? (
         <form
           onSubmit={handleSubmit}
           className="animate-in-up flex flex-col gap-3.5 rounded-2xl bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.08)]"
@@ -378,7 +458,7 @@ export function LeadsView({
             />
           </div>
 
-          {/* Contact Person (helpful for Plant) */}
+          {/* Contact Person (for Plant) */}
           {leadType === "plant" && (
             <div className="flex flex-col gap-1">
               <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -552,146 +632,132 @@ export function LeadsView({
             {pending ? t("Saving...", "Save ho raha hai...") : t("Save Lead", "Lead Save Karein")}
           </Button>
         </form>
-      )}
-
-      {/* Filter Bar */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("Search name, phone, address...", "Naam, phone ya address khojein...")}
-              className="h-10 rounded-full bg-white pl-9 text-xs"
-            />
-          </div>
-          {isAdmin && staffOptions.length > 1 && (
-            <select
-              value={staffFilter}
-              onChange={(e) => setStaffFilter(e.target.value)}
-              className="h-10 max-w-36 rounded-full border border-input bg-white px-3 text-xs font-semibold text-slate-700"
-            >
-              <option value="all">{t("All Staff", "Sabhi Staff")}</option>
-              {staffOptions.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {id === currentUserId ? `${label} (You)` : label}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        <div className="flex gap-1.5">
-          {(["all", "plant", "individual"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setTypeFilter(k)}
-              className={cn(
-                "rounded-full px-3 py-1.5 text-xs font-bold transition-colors",
-                typeFilter === k ? "bg-[#0F172A] text-white" : "bg-white text-slate-600",
-              )}
-            >
-              {k === "all" ? t("All", "Sabhi") : k === "plant" ? t("Plant", "Plant") : t("Individual", "Individual")}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Lead Cards List */}
-      {filtered.length === 0 ? (
-        <div className="rounded-2xl bg-white p-8 text-center text-sm text-slate-400 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-          {t("No leads recorded yet.", "Abhi koi lead nahi hai.")}
-        </div>
       ) : (
-        <div className="flex flex-col gap-3">
-          {filtered.map((lead) => (
-            <div
-              key={lead.id}
-              className="overflow-hidden rounded-2xl bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
-            >
-              <div className="flex gap-3">
-                {/* Photo Thumbnail */}
+        <>
+          {/* Filter Bar */}
+          <div className="flex flex-col gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("Search name, phone, address...", "Naam, phone ya address khojein...")}
+                className="h-10 rounded-full bg-white pl-9 text-xs"
+              />
+            </div>
+
+            <div className="flex gap-1.5">
+              {(["all", "plant", "individual"] as const).map((k) => (
                 <button
+                  key={k}
                   type="button"
-                  onClick={() => setPreviewPhoto(lead)}
-                  className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-slate-100"
+                  onClick={() => setTypeFilter(k)}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-xs font-bold transition-colors",
+                    typeFilter === k ? "bg-[#0F172A] text-white" : "bg-white text-slate-600",
+                  )}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={lead.photoDataUrl} alt={lead.name} className="h-full w-full object-cover" />
+                  {k === "all" ? t("All", "Sabhi") : k === "plant" ? t("Plant", "Plant") : t("Individual", "Individual")}
                 </button>
+              ))}
+            </div>
+          </div>
 
-                {/* Main Info */}
-                <div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase",
-                        lead.leadType === "plant" ? "bg-blue-50 text-[#164BB8]" : "bg-[#D1FAE5] text-[#065F46]",
+          {/* Lead Cards List */}
+          {filtered.length === 0 ? (
+            <div className="rounded-2xl bg-white p-8 text-center text-sm text-slate-400 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+              {t("No leads recorded yet.", "Abhi koi lead nahi hai.")}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {filtered.map((lead) => (
+                <div
+                  key={lead.id}
+                  className="overflow-hidden rounded-2xl bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+                >
+                  <div className="flex gap-3">
+                    {/* Photo Thumbnail */}
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPhoto(lead)}
+                      className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-slate-100"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={lead.photoDataUrl} alt={lead.name} className="h-full w-full object-cover" />
+                    </button>
+
+                    {/* Main Info */}
+                    <div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase",
+                            lead.leadType === "plant" ? "bg-blue-50 text-[#164BB8]" : "bg-[#D1FAE5] text-[#065F46]",
+                          )}
+                        >
+                          {lead.leadType === "plant" ? <Factory className="size-3" /> : <User className="size-3" />}
+                          {lead.leadType === "plant" ? "Plant" : "Individual"}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-400">
+                          {lead.day} · {formatISTTime(lead.createdAt)}
+                        </span>
+                      </div>
+
+                      <div>
+                        <p className="truncate text-sm font-extrabold text-[#0F172A]">{lead.name}</p>
+                        {lead.contactName && (
+                          <p className="truncate text-xs font-medium text-slate-500">
+                            {t("Contact:", "Contact:")} {lead.contactName}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <a
+                          href={`tel:${lead.phone}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-[#164BB8] hover:bg-slate-200"
+                        >
+                          <Phone className="size-3" />
+                          {lead.phone}
+                        </a>
+                        {isAdmin && (
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                            {lead.userName}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {lead.note && (
+                    <p className="mt-2.5 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">{lead.note}</p>
+                  )}
+
+                  {(lead.address || (lead.latitude !== null && lead.longitude !== null)) && (
+                    <div className="mt-2 flex items-start justify-between gap-2 text-xs text-slate-500">
+                      <div className="flex min-w-0 items-start gap-1.5">
+                        <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#164BB8]" />
+                        <span className="line-clamp-2">
+                          {lead.address || `${lead.latitude?.toFixed(5)}, ${lead.longitude?.toFixed(5)}`}
+                        </span>
+                      </div>
+                      {lead.latitude !== null && lead.longitude !== null && (
+                        <a
+                          href={`https://www.google.com/maps?q=${lead.latitude},${lead.longitude}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#164BB8] hover:underline"
+                        >
+                          Map <ExternalLink className="size-3" />
+                        </a>
                       )}
-                    >
-                      {lead.leadType === "plant" ? <Factory className="size-3" /> : <User className="size-3" />}
-                      {lead.leadType === "plant" ? "Plant" : "Individual"}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-400">
-                      {lead.day} · {formatISTTime(lead.createdAt)}
-                    </span>
-                  </div>
-
-                  <div>
-                    <p className="truncate text-sm font-extrabold text-[#0F172A]">{lead.name}</p>
-                    {lead.contactName && (
-                      <p className="truncate text-xs font-medium text-slate-500">
-                        {t("Contact:", "Contact:")} {lead.contactName}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <a
-                      href={`tel:${lead.phone}`}
-                      className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-[#164BB8] hover:bg-slate-200"
-                    >
-                      <Phone className="size-3" />
-                      {lead.phone}
-                    </a>
-                    {isAdmin && (
-                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        {lead.userName} · {shortRole(lead.userRole)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {lead.note && (
-                <p className="mt-2.5 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">{lead.note}</p>
-              )}
-
-              {(lead.address || (lead.latitude !== null && lead.longitude !== null)) && (
-                <div className="mt-2 flex items-start justify-between gap-2 text-xs text-slate-500">
-                  <div className="flex min-w-0 items-start gap-1.5">
-                    <MapPin className="mt-0.5 size-3.5 shrink-0 text-[#164BB8]" />
-                    <span className="line-clamp-2">
-                      {lead.address || `${lead.latitude?.toFixed(5)}, ${lead.longitude?.toFixed(5)}`}
-                    </span>
-                  </div>
-                  {lead.latitude !== null && lead.longitude !== null && (
-                    <a
-                      href={`https://www.google.com/maps?q=${lead.latitude},${lead.longitude}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#164BB8] hover:underline"
-                    >
-                      Map <ExternalLink className="size-3" />
-                    </a>
+                    </div>
                   )}
                 </div>
-              )}
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
 
       {/* Fullscreen Photo Lightbox */}

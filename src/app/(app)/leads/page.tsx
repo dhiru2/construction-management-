@@ -1,15 +1,20 @@
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq, isNull } from "drizzle-orm";
 import { PageHeader } from "@/components/app/page-header";
 import { db } from "@/db";
 import { leads, user as userTable } from "@/db/schema";
 import { backFromMore } from "@/lib/nav-rules";
-import { isAdmin } from "@/lib/roles";
+import { hasRole, isAdmin } from "@/lib/roles";
 import { requireRole } from "@/lib/session";
 import type { LeadCardRow } from "./actions";
 import { LeadsView } from "./leads-view";
 
+export type SalespersonOption = {
+  id: string;
+  name: string;
+};
+
 export default async function LeadsPage() {
-  const { user } = await requireRole("admin", "sales", "accounts", "logistics");
+  const { user } = await requireRole("admin", "sales");
   const admin = isAdmin(user.role);
 
   const query = db
@@ -33,9 +38,22 @@ export default async function LeadsPage() {
     .from(leads)
     .innerJoin(userTable, eq(leads.userId, userTable.id));
 
-  const rows = admin
-    ? await query.orderBy(desc(leads.createdAt)).limit(200)
-    : await query.where(eq(leads.userId, user.id)).orderBy(desc(leads.createdAt)).limit(200);
+  const [rows, allActiveUsers] = await Promise.all([
+    admin
+      ? query.orderBy(desc(leads.createdAt)).limit(300)
+      : query.where(eq(leads.userId, user.id)).orderBy(desc(leads.createdAt)).limit(200),
+    admin
+      ? db
+          .select({ id: userTable.id, name: userTable.name, role: userTable.role })
+          .from(userTable)
+          .where(isNull(userTable.deletedAt))
+          .orderBy(asc(userTable.name))
+      : Promise.resolve([]),
+  ]);
+
+  const salespeople: SalespersonOption[] = allActiveUsers
+    .filter((u) => hasRole(u.role, "sales"))
+    .map((u) => ({ id: u.id, name: u.name }));
 
   const initialLeads: LeadCardRow[] = rows.map((r) => ({
     id: r.id,
@@ -58,7 +76,7 @@ export default async function LeadsPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Leads" back={backFromMore(user.role, "/leads")} />
-      <LeadsView isAdmin={admin} currentUserId={user.id} initialLeads={initialLeads} />
+      <LeadsView isAdmin={admin} salespeople={salespeople} initialLeads={initialLeads} />
     </div>
   );
 }

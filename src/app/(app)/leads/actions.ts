@@ -39,7 +39,7 @@ export type CreateLeadInput = {
 export type CreateLeadResult = { ok: true; lead: LeadCardRow } | { ok: false; error: string };
 
 export async function createLead(input: CreateLeadInput): Promise<CreateLeadResult> {
-  const { user } = await requireRole("admin", "sales", "accounts", "logistics");
+  const { user } = await requireRole("sales");
 
   const leadType = input.leadType === "plant" ? "plant" : input.leadType === "individual" ? "individual" : null;
   if (!leadType) {
