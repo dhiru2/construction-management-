@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowRight,
   BadgeCheck,
   Building2,
   Check,
@@ -23,7 +24,13 @@ import { useEffect, useState, useTransition } from "react";
 import { useUiLang } from "@/components/app/lang-provider";
 import { cn } from "@/lib/utils";
 import { formatINR } from "@/lib/money";
-import type { CashPeriodKey, CashPeriodSummary, SalesPeriodSummary } from "@/lib/owner-home";
+import type {
+  CashPeriodKey,
+  CashPeriodSummary,
+  LogisticsPeriodSummary,
+  SalesmanPeriodSummary,
+  SalesPeriodSummary,
+} from "@/lib/owner-home";
 import { decideOrder } from "../orders/actions";
 import { verifyOnline } from "../receipts/actions";
 import { answerHandover } from "../wallet/actions";
@@ -310,6 +317,155 @@ const YOJO_ICONS = {
 };
 
 export type YojoIconName = keyof typeof YOJO_ICONS;
+
+export function SalesHeroCard({
+  heldPaise,
+  pendingPaise,
+  periodRanges,
+  pendingRate,
+  retailersWithDues,
+}: {
+  heldPaise: number;
+  pendingPaise: number;
+  periodRanges: Record<CashPeriodKey, SalesmanPeriodSummary>;
+  pendingRate: number;
+  retailersWithDues: number;
+}) {
+  const { t } = useUiLang();
+  const [period, setPeriod] = useState<CashPeriodKey>("today");
+  const cur = periodRanges[period];
+  const money = (p: number) => formatINR(p, { hidePaise: true });
+
+  const tabs: { id: CashPeriodKey; en: string; hi: string; labelEn: string; labelHi: string }[] = [
+    { id: "today", en: "Today", hi: "Aaj", labelEn: "Today Orders", labelHi: "Aaj ke Order" },
+    { id: "week", en: "7d", hi: "7d", labelEn: "7d Orders", labelHi: "7 Din Order" },
+    { id: "days15", en: "15d", hi: "15d", labelEn: "15d Orders", labelHi: "15 Din Order" },
+    { id: "days30", en: "30d", hi: "30d", labelEn: "30d Orders", labelHi: "30 Din Order" },
+  ];
+  const activeTab = tabs.find((x) => x.id === period) ?? tabs[0];
+
+  return (
+    <div className="rounded-2xl bg-[#164BB8] p-5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
+      <div className="mb-3 inline-flex rounded-full bg-white/15 p-0.5">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setPeriod(tab.id)}
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-[10px] font-bold transition-colors",
+              period === tab.id ? "bg-white text-[#164BB8] shadow-xs" : "text-blue-100 hover:text-white",
+            )}
+          >
+            {t(tab.en, tab.hi)}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+            {t("Cash in Hand", "Aapke Paas Cash")}
+          </p>
+          <p className="mt-1 text-3xl font-black tracking-tight tabular">{money(heldPaise)}</p>
+          {pendingPaise > 0 && (
+            <p className="mt-1 text-xs font-medium text-blue-100 tabular">
+              {money(pendingPaise)} {t("waiting office confirm", "office confirm baki")}
+            </p>
+          )}
+        </div>
+        <Link
+          href="/wallet"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#164BB8] shadow-xs transition-transform active:scale-95"
+        >
+          {t("Give to Office", "Office ko Dein")}
+          <ArrowRight className="size-3.5" />
+        </Link>
+      </div>
+
+      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3 text-center">
+        <div>
+          <p className="text-lg font-black tabular">{num(cur.orders)}</p>
+          <p className="text-[11px] text-blue-100">{t(activeTab.labelEn, activeTab.labelHi)}</p>
+        </div>
+        <div>
+          <p className="text-lg font-black tabular">{num(pendingRate)}</p>
+          <p className="text-[11px] text-blue-100">{t("Need Rate", "Rate Baki")}</p>
+        </div>
+        <div>
+          <p className="text-lg font-black tabular">{num(retailersWithDues)}</p>
+          <p className="text-[11px] text-blue-100">{t("Shops Due", "Baki Dukaan")}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function LogisticsHeroCard({
+  ready,
+  trucksCount,
+  godownBags,
+  periodRanges,
+}: {
+  ready: number;
+  trucksCount: number;
+  godownBags: number;
+  periodRanges: Record<CashPeriodKey, LogisticsPeriodSummary>;
+}) {
+  const { t } = useUiLang();
+  const [period, setPeriod] = useState<CashPeriodKey>("today");
+  const cur = periodRanges[period];
+
+  const tabs: { id: CashPeriodKey; en: string; hi: string; sentEn: string; sentHi: string }[] = [
+    { id: "today", en: "Today", hi: "Aaj", sentEn: "sent today", sentHi: "aaj bheja" },
+    { id: "week", en: "7d", hi: "7d", sentEn: "sent in 7d", sentHi: "7 din me bheja" },
+    { id: "days15", en: "15d", hi: "15d", sentEn: "sent in 15d", sentHi: "15 din me bheja" },
+    { id: "days30", en: "30d", hi: "30d", sentEn: "sent in 30d", sentHi: "30 din me bheja" },
+  ];
+  const activeTab = tabs.find((x) => x.id === period) ?? tabs[0];
+
+  return (
+    <div className="rounded-2xl bg-[#164BB8] p-5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
+      <div className="mb-3 inline-flex rounded-full bg-white/15 p-0.5">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setPeriod(tab.id)}
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-[10px] font-bold transition-colors",
+              period === tab.id ? "bg-white text-[#164BB8] shadow-xs" : "text-blue-100 hover:text-white",
+            )}
+          >
+            {t(tab.en, tab.hi)}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 divide-x divide-white/20">
+        <Link href="/dispatch" className="pr-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+            {t("Orders to Send", "Bhejne Wale Order")}
+          </p>
+          <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(ready)}</p>
+          <p className="mt-1 text-xs font-medium text-blue-100 tabular">
+            {num(cur.bagsSent)} {t(`bags ${activeTab.sentEn}`, `bori ${activeTab.sentHi}`)}
+          </p>
+        </Link>
+
+        <Link href="/stock" className="pl-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
+            {t("Loaded Trucks", "Bhari Gaadi")}
+          </p>
+          <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(trucksCount)}</p>
+          <p className="mt-1 text-xs font-medium text-blue-100 tabular">
+            {t(`Godown: ${num(godownBags)} bags`, `Godam: ${num(godownBags)} bori`)}
+          </p>
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 export function AdminHeroCard({
   salesRanges,

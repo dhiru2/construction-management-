@@ -1,6 +1,7 @@
+import { and, eq, gte, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
-import { retailers, walletMovements } from "@/db/schema";
+import { orders, retailers, walletMovements } from "@/db/schema";
 import { getOverrideTotals } from "@/lib/credit-check";
 import { hasNoLimit, totalDuesPaise } from "@/lib/home-rules";
 import { dueRows } from "@/lib/home-stats";
@@ -83,6 +84,55 @@ export async function getOwnerSalesRanges(now: Date): Promise<Record<CashPeriodK
     }),
   );
   return Object.fromEntries(results) as Record<CashPeriodKey, SalesPeriodSummary>;
+}
+
+export type SalesmanPeriodSummary = { orders: number; bags: number };
+
+export async function getSalesmanPeriodRanges(
+  userId: string,
+  now: Date,
+): Promise<Record<CashPeriodKey, SalesmanPeriodSummary>> {
+  const todayKey = toISTDateKey(now);
+  const starts: Record<CashPeriodKey, Date> = {
+    today: istStartOf(todayKey),
+    week: istStartOf(shiftDay(todayKey, -6)),
+    days15: istStartOf(shiftDay(todayKey, -14)),
+    days30: istStartOf(shiftDay(todayKey, -29)),
+  };
+  const keys: CashPeriodKey[] = ["today", "week", "days15", "days30"];
+  const results = await Promise.all(
+    keys.map(async (k) => {
+      const [row] = await db
+        .select({
+          orders: sql<number>`count(*)::int`,
+          bags: sql<number>`coalesce(sum(${orders.bags}), 0)::int`,
+        })
+        .from(orders)
+        .where(and(eq(orders.salesRepId, userId), gte(orders.createdAt, starts[k])));
+      return [k, { orders: row?.orders ?? 0, bags: row?.bags ?? 0 }] as const;
+    }),
+  );
+  return Object.fromEntries(results) as Record<CashPeriodKey, SalesmanPeriodSummary>;
+}
+
+export type LogisticsPeriodSummary = { bagsSent: number };
+
+export async function getLogisticsPeriodRanges(now: Date): Promise<Record<CashPeriodKey, LogisticsPeriodSummary>> {
+  const todayKey = toISTDateKey(now);
+  const ranges: Record<CashPeriodKey, ReportRange> = {
+    today: rangeOf(todayKey, todayKey),
+    week: rangeOf(shiftDay(todayKey, -6), todayKey),
+    days15: rangeOf(shiftDay(todayKey, -14), todayKey),
+    days30: rangeOf(shiftDay(todayKey, -29), todayKey),
+  };
+  const keys: CashPeriodKey[] = ["today", "week", "days15", "days30"];
+  const results = await Promise.all(
+    keys.map(async (k) => {
+      const sales = await getSalesReport(ranges[k]);
+      return [k, { bagsSent: sales.bags }] as const;
+    }),
+  );
+  return Object.fromEntries(results) as Record<CashPeriodKey, LogisticsPeriodSummary>;
 }
 
 export async function getOwnerToday(w: HomeWindows) {

@@ -19,15 +19,24 @@ import {
   getSalesHome,
 } from "@/lib/home-stats";
 import { formatINR, formatINRCompact } from "@/lib/money";
-import { getAccountsCashRanges, getCashWithStaff, getOwnerRisk, getOwnerSalesRanges } from "@/lib/owner-home";
+import {
+  getAccountsCashRanges,
+  getCashWithStaff,
+  getLogisticsPeriodRanges,
+  getOwnerRisk,
+  getOwnerSalesRanges,
+  getSalesmanPeriodRanges,
+} from "@/lib/owner-home";
 import { cashAgePill, homeWindows } from "@/lib/owner-home-rules";
 import { getSuppliers } from "@/lib/suppliers";
 import {
   AdminHeroCard,
+  LogisticsHeroCard,
   MunimCashCard,
   MunimHandoverRow,
   MunimVerifyRow,
   OwnerApprovalRow,
+  SalesHeroCard,
   YojoSectionHeader,
   YojoTile,
 } from "./yojo-home-cards";
@@ -174,54 +183,28 @@ export async function SimpleAdminHome() {
    ========================================================================= */
 
 export async function SimpleSalesHome({ userId }: { userId: string }) {
-  const [s, cash] = await Promise.all([getSalesHome(userId), getMyCash(userId)]);
+  const now = new Date();
+  const [s, cash, periodRanges] = await Promise.all([
+    getSalesHome(userId),
+    getMyCash(userId),
+    getSalesmanPeriodRanges(userId, now).catch(() => ({
+      today: { orders: 0, bags: 0 },
+      week: { orders: 0, bags: 0 },
+      days15: { orders: 0, bags: 0 },
+      days30: { orders: 0, bags: 0 },
+    })),
+  ]);
 
   return (
     <div className="flex flex-col gap-4 pt-1">
-      {/* Royal Blue Cash in Hand Hero Card with Give to Office button */}
-      <div className="rounded-2xl bg-[#164BB8] p-5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
-              <UiText en="Cash in Hand" hi="Aapke Paas Cash" />
-            </p>
-            <p className="mt-1 text-3xl font-black tracking-tight tabular">{money(cash.heldPaise)}</p>
-            {cash.pendingPaise > 0 && (
-              <p className="mt-1 text-xs font-medium text-blue-100 tabular">
-                {money(cash.pendingPaise)} <UiText en="waiting office confirm" hi="office confirm baki" />
-              </p>
-            )}
-          </div>
-          <Link
-            href="/wallet"
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#164BB8] shadow-xs transition-transform active:scale-95"
-          >
-            <UiText en="Give to Office" hi="Office ko Dein" />
-            <ArrowRight className="size-3.5" />
-          </Link>
-        </div>
-
-        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3 text-center">
-          <div>
-            <p className="text-lg font-black tabular">{num(s.today)}</p>
-            <p className="text-[11px] text-blue-100">
-              <UiText en="Today Orders" hi="Aaj ke Order" />
-            </p>
-          </div>
-          <div>
-            <p className="text-lg font-black tabular">{num(s.pendingRate)}</p>
-            <p className="text-[11px] text-blue-100">
-              <UiText en="Need Rate" hi="Rate Baki" />
-            </p>
-          </div>
-          <div>
-            <p className="text-lg font-black tabular">{num(s.retailersWithDues)}</p>
-            <p className="text-[11px] text-blue-100">
-              <UiText en="Shops Due" hi="Baki Dukaan" />
-            </p>
-          </div>
-        </div>
-      </div>
+      {/* Royal Blue Cash in Hand Hero Card with Today | 7d | 15d | 30d selector */}
+      <SalesHeroCard
+        heldPaise={cash.heldPaise}
+        pendingPaise={cash.pendingPaise}
+        periodRanges={periodRanges}
+        pendingRate={s.pendingRate}
+        retailersWithDues={s.retailersWithDues}
+      />
 
       {/* Large New Order & Payment In Tiles */}
       <div className="grid grid-cols-2 gap-3">
@@ -292,34 +275,25 @@ export async function SimpleSalesHome({ userId }: { userId: string }) {
 
 export async function SimpleLogisticsHome() {
   const now = new Date();
-  const s = await getLogisticsHome(now);
+  const [s, periodRanges] = await Promise.all([
+    getLogisticsHome(now),
+    getLogisticsPeriodRanges(now).catch(() => ({
+      today: { bagsSent: 0 },
+      week: { bagsSent: 0 },
+      days15: { bagsSent: 0 },
+      days30: { bagsSent: 0 },
+    })),
+  ]);
 
   return (
     <div className="flex flex-col gap-4 pt-1">
-      {/* Royal Blue Hero Card: Orders to Send | Loaded Trucks (Godown Bags) */}
-      <div className="rounded-2xl bg-[#164BB8] p-5 text-white shadow-[0_8px_24px_-6px_rgba(22,75,184,0.45)]">
-        <div className="grid grid-cols-2 divide-x divide-white/20">
-          <Link href="/dispatch" className="pr-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
-              <UiText en="Orders to Send" hi="Bhejne Wale Order" />
-            </p>
-            <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(s.ready)}</p>
-            <p className="mt-1 text-xs font-medium text-blue-100">
-              <UiText en="Ready for dispatch" hi="Gaadi bhejne ko tayar" />
-            </p>
-          </Link>
-
-          <Link href="/stock" className="pl-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-100">
-              <UiText en="Loaded Trucks" hi="Bhari Gaadi" />
-            </p>
-            <p className="mt-1 text-3xl font-black tracking-tight tabular">{num(s.trucks.length)}</p>
-            <p className="mt-1 text-xs font-medium text-blue-100 tabular">
-              <UiText en={`Godown: ${num(s.godown.bags)} bags`} hi={`Godam: ${num(s.godown.bags)} bori`} />
-            </p>
-          </Link>
-        </div>
-      </div>
+      {/* Royal Blue Hero Card with Today | 7d | 15d | 30d selector */}
+      <LogisticsHeroCard
+        ready={s.ready}
+        trucksCount={s.trucks.length}
+        godownBags={s.godown.bags}
+        periodRanges={periodRanges}
+      />
 
       {/* 2 Large Spacious Action Cards (Exact match to Salesman Home) */}
       <div className="grid grid-cols-2 gap-3">
