@@ -2,7 +2,7 @@
 
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { grades, products, purchases, stockMovements, vehicles } from "@/db/schema";
+import { godowns, grades, products, purchases, stockMovements, vehicles } from "@/db/schema";
 import { toISTDateKey } from "@/lib/datetime";
 import { formatINR } from "@/lib/money";
 import { postSupplierEntry } from "@/lib/suppliers";
@@ -628,11 +628,21 @@ export async function transferStock(input: TransferInput): Promise<StockResult> 
         ...(note ? { reason: note } : {}),
       },
     });
+async function placeDisplayName(tx: Tx, place: PlaceRef): Promise<string> {
+  if (place.kind === "vehicle") {
+    const [v] = await tx.select({ number: vehicles.number }).from(vehicles).where(eq(vehicles.id, place.id)).limit(1);
+    return v?.number ? `Truck ${v.number}` : placeKey(place);
+  }
+  const [g] = await tx.select({ name: godowns.name }).from(godowns).where(eq(godowns.id, place.id)).limit(1);
+  return g?.name ?? placeKey(place);
+}
+
+    const [fromName, toName] = await Promise.all([placeDisplayName(tx, from), placeDisplayName(tx, to)]);
     await notifyTransfer(tx, {
       bags: input.bags,
       productName: product.name,
-      fromName: fromKey.placeKey,
-      toName: placeKey(to),
+      fromName,
+      toName,
       actorId: session.user.id,
     });
     return { ok: true, resultId: out.id };
